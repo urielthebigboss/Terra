@@ -27,6 +27,7 @@ class MeteoMesure(BaseModel):
     vent_direction: float | None = None    # Direction du vent (degrés)
     pluie_1h: float = 0                    # Pluie tombée sur la dernière heure (mm)
     nuages: float | None = None            # Couverture nuageuse (%)
+    rayonnement_solaire: float | None = None # Rayonnement solaire (W/m² ou MJ/m²/jour)
     description: str | None = None         # Ex. « ciel dégagé » (en français)
     mesure_le: datetime                    # Horodatage de la mesure (OpenWeather)
 

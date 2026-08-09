@@ -43,6 +43,13 @@ class ParcelleUpdate(BaseModel):
     lon: float | None = None
     etat: str | None = Field(None, description="active | archivee")
     id_agriculteur: int | None = Field(None, description="Réattribution (admin uniquement)")
+    id_sol: int | None = None
+    rendement_cible: float | None = None
+    densite_plantation: int | None = None
+    espacement_plants: float | None = None
+    espacement_lignes: float | None = None
+    type_irrigation: str | None = None
+    debit_goutteur: float | None = None
 
 
 class ParcelleOut(BaseModel):
@@ -67,3 +74,10 @@ class ParcelleOut(BaseModel):
     evaporation_mm: float | None = Field(
         None, description="Dernière évapotranspiration ETc calculée par le moteur expert (mm/jour)"
     )
+    id_sol: int | None = None
+    rendement_cible: float | None = None
+    densite_plantation: int | None = None
+    espacement_plants: float | None = None
+    espacement_lignes: float | None = None
+    type_irrigation: str | None = None
+    debit_goutteur: float | None = None
