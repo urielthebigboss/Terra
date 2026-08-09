@@ -285,7 +285,6 @@
         </main>
       </div>
     </div>
-
     <script src="../assets/js/culture.js"></script>
     <script src="../assets/js/auth.js"></script>
     <script src="../assets/js/ui.js"></script>
@@ -299,6 +298,7 @@
         mesures = [],
         prescriptions = [],
         previsions = [],
+        meteoActuelle = null,
         chart = null;
       const RING_C = 364.4;
 
@@ -372,9 +372,10 @@
         ]);
       }
       async function chargerMeteo() {
-        previsions = await api("/meteo/previsions", { silent: true }).catch(
-          () => [],
-        );
+        [previsions, meteoActuelle] = await Promise.all([
+          api("/meteo/previsions", { silent: true }).catch(() => []),
+          api("/meteo/actuelle", { silent: true }).catch(() => null),
+        ]);
       }
 
       /* Aucune parcelle attribuée : on affiche quand même la météo
@@ -993,19 +994,27 @@
         const wI = document.getElementById("wIcon"),
           wT = document.getElementById("wTitle"),
           wS = document.getElementById("wSub");
+        
+        let ventInfo = "";
+        let cloudInfo = "";
+        if (meteoActuelle) {
+          ventInfo = meteoActuelle.vent_vitesse ? (" | Vent : " + meteoActuelle.vent_vitesse + " m/s") : "";
+          cloudInfo = meteoActuelle.nuages !== null ? (" | Nuages : " + meteoActuelle.nuages + "%") : "";
+        }
+        
         if (rainSoon) {
           wI.innerHTML = ICONS.pluie;
           wI.style.color = "var(--blue)";
           wT.textContent =
             "Pluie attendue aujourd'hui (" + jours[0].pluie + " mm)";
           wS.textContent =
-            "Le moteur expert en tiendra compte avant de recommander une irrigation.";
+            "Risque de pluie" + ventInfo + cloudInfo;
         } else {
           wI.innerHTML = ICONS.soleil;
           wI.style.color = "var(--amber)";
-          wT.textContent = "Pas de pluie significative aujourd'hui";
+          wT.textContent = "Temps sec aujourd'hui";
           wS.textContent =
-            "Données OpenWeather stockées puis exposées par le backend TERRA.";
+            "Pas de pluie" + ventInfo + cloudInfo;
         }
       }
 
