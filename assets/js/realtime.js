@@ -1,39 +1,6 @@
-/* =========================================================
-   TERRA — Client WebSocket temps réel
-   Se connecte au canal unique du backend (ws://localhost:8000/ws)
-   et redistribue chaque message comme un événement DOM :
-
-       message serveur : { "type": "meteo_update", "data": {...} }
-       devient         : window "terra:meteo_update"  (detail = data)
-
-   Types d'événements diffusés par le backend :
-     meteo_update        nouvelle mesure météo (sync OpenWeather)
-     mesure_update       nouvelle mesure d'un capteur (futur IoT réel)
-     mesures_bulk        lot de mesures simulées (recharger les graphiques)
-     alerte_update       alerte créée ou changée d'état
-     capteur_update      capteur créé / état changé (panne, actif…)
-     capteur_delete      capteur retiré du parc
-     parcelle_update     parcelle créée ou modifiée
-     parcelle_delete     parcelle supprimée
-     prescription_update prescription créée ou marquée faite
-     prescriptions_bulk  lot de prescriptions simulées
-     alerte_expert       alerte IMMÉDIATE du moteur expert (hors cycle
-                          des 5 min — humidité critique, chaleur, capteur
-                          muet…) ; affichée en bandeau permanent dans la
-                          carte Recommandation du dashboard (pas de toast)
-
-   Usage dans une page :
-       <script src="../assets/js/realtime.js"></script>
-       <script>
-         TerraRealtime.connecter();
-         window.addEventListener('terra:meteo_update', e => majMeteo(e.detail));
-         window.addEventListener('terra:capteur_update', e => majCapteur(e.detail));
-       </script>
-   ========================================================= */
 
 const TerraRealtime = (function () {
-  const IS_LOCAL = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-  const URL_WS = IS_LOCAL ? "ws://localhost:8000/ws" : "wss://terra-9fg4.onrender.com/ws";
+  const URL_WS = "ws://localhost:8000/ws";
   let ws = null;
   let tentatives = 0; // pour le backoff de reconnexion
   let fermetureVoulue = false; // ne pas se reconnecter après deconnecter()

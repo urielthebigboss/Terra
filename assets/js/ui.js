@@ -1,8 +1,4 @@
-/* =========================================================
-   TERRA — Utilitaires d'interface (toast, modales, thème…)
-   ========================================================= */
 
-/* ---------- Thème clair / sombre ---------- */
 function initTheme(){
   const saved=localStorage.getItem('terra_theme')||'light';
   document.body.dataset.theme=saved;
@@ -88,7 +84,7 @@ function skeletonCards(container, n, spanClass){
 }
 function withSkeleton(container, n, spanClass, renderFn, delay){
   skeletonCards(container, n, spanClass);
-  setTimeout(renderFn, delay||420);
+  setTimeout(renderFn, delay||0);
 }
 
 /* ---------- Petites aides ---------- */

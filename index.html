@@ -175,13 +175,14 @@
     <script>
       initTheme();
       // Si une session existe déjà, redirection directe vers le bon espace.
+      // Rôle inconnu (session corrompue / ancien format) → on nettoie au
+      // lieu de rediriger : sinon boucle infinie login ↔ dashboard.
       (function () {
         const u = getCurrentUser();
         if (u) {
-          location.href =
-            u.role === "administrateur"
-              ? "admin/dashboard.html"
-              : "pages/dashboard.html";
+          if (u.role === "administrateur") location.href = "admin/dashboard.html";
+          else if (u.role === "agriculteur") location.href = "pages/dashboard.html";
+          else clearSession();
         }
       })();
 

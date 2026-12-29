@@ -1,26 +1,12 @@
-/* =========================================================
-   TERRA — Référentiel agronomique (culture de la tomate)
-   ---------------------------------------------------------
-   API-FIRST : les stades affichés viennent de la table
-   `profil_culture` du backend (GET /profil-culture) — celle
-   que l'administrateur maintient et que le futur Moteur
-   Expert utilisera. Le référentiel statique ci-dessous ne
-   sert que de REPLI si la table est vide ou l'API muette.
 
-   Pages : appelez `await chargerProfilCulture()` avant le
-   premier `computeStade()` (layout.js le fait déjà pour les
-   pages à sélecteur de parcelle).
-   ========================================================= */
-
-/* Descriptions pédagogiques par stade (la table n'en stocke pas) */
 const _DESCS = [
-  [/prepar/, "Travail du sol, amendement organique et mise en place du système d'irrigation."],
-  [/semis/, "Mise en terre des graines ou des jeunes plants en pépinière."],
+  [/prepar/, "Travail du sol, mise en place du système d'irrigation."],
+  [/semis/, "Mise en terre des jeunes plants en pépinière."],
   [/lev/, "Émergence des plantules, phase très sensible au stress hydrique."],
   [/croissance/, "Développement du feuillage et de la tige, besoins en eau progressifs."],
-  [/florais/, "Apparition des fleurs — stade critique, tout stress hydrique impacte la nouaison."],
-  [/fructif/, "Grossissement des fruits — besoins en eau maximaux."],
-  [/matur/, "Coloration et maturation des fruits — arrosage resserré pour préserver la qualité."],
+  [/florais/, "Apparition des fleurs stade critique, tout stress hydrique impacte la nouaison."],
+  [/fructif/, "Grossissement des fruits besoins en eau maximaux."],
+  [/matur/, "Coloration et maturation des fruits arrosage resserré pour préserver la qualité."],
   [/recolte|récolte/, "Cueillette échelonnée des fruits mûrs."]
 ];
 function _desc(label){
@@ -29,7 +15,7 @@ function _desc(label){
   return m ? m[1] : '';
 }
 
-/* ---------- Repli statique (si la table profil_culture est vide) ---------- */
+/* Repli si la table profil_culture est vide)  */
 const _CYCLE_REPLI_BRUT = [
   {label:'Préparation du sol',    dureeJours:7,  seuilBas:50, seuilCible:65},
   {label:'Semis',                 dureeJours:10, seuilBas:55, seuilCible:70},
@@ -73,9 +59,6 @@ function _normaliserProfil(rows){
     }));
 }
 
-/* PERFORMANCE : le référentiel change rarement — on le met en cache
-   de session (10 min). Appliqué DÈS le chargement du script : les
-   pages n'attendent plus un aller-retour réseau avant le 1er rendu. */
 const _PROFIL_CACHE_KEY = 'terra_profil_culture';
 const _PROFIL_CACHE_TTL = 0; // Toujours récupérer depuis la BD
 (function(){
@@ -111,10 +94,7 @@ function chargerProfilCulture(){
 
 function dbGetCycle(){ return CYCLE_ACTIF; }
 
-/* Position dans le cycle à partir d'une parcelle du backend.
-   Le backend calcule `jour_actuel` (aujourd'hui − date_plantation,
-   0 le jour de la plantation) ; les stades de profil_culture
-   commencent au jour 1. */
+
 function computeStade(parcelle){
   const cycle = CYCLE_ACTIF;
   let jourActuel = parcelle.jour_actuel;
@@ -138,13 +118,7 @@ const ALERTE_ETAPES = ['en_attente','en_intervention','repare','cloture'];
 const ALERTE_LABELS = {en_attente:'En attente', en_intervention:'En intervention', repare:'Réparé', cloture:'Clôturé'};
 const CAPTEUR_ETATS  = ['actif','hors_ligne','panne','maintenance'];
 const CAPTEUR_LABELS = {actif:'Actif', hors_ligne:'Hors ligne', panne:'En panne', maintenance:'Maintenance'};
-/* ---------- Capteurs réels du projet ----------
-   Deux capteurs physiques sont déployés :
-     - capacitif sol → humidité du sol      {"humidite": 27.6}
-     - DHT22         → température + humidité de l'air
-                       {"temperature": 27.6, "humidite": 30}
-   La base ne stocke QUE des valeurs numériques : les unités
-   ci-dessous n'existent que pour l'affichage. */
+
 const CAPTEUR_TYPES  = [
   {value:'humidite_sol', label:'Capacitif — humidité du sol', grandeurs:['humidite_sol']},
   {value:'dht22',        label:'DHT22 — température + humidité air', grandeurs:['temperature','humidite_air']}
@@ -163,13 +137,30 @@ function capteurTypeLabel(t){
    en forme (utilisé par le dashboard ET la page Recommandations). */
 function formatPrescription(p){
   const irrigation = (p.volume_eau || 0) > 0;
-  // On retire la signature technique « [Moteur expert] » à l'affichage
-  const pourquoi = (p.justification || '').replace(/^\[Moteur expert\]\s*/, '');
+  // On retire la signature technique « [Moteur expert] » à l'affichage et on gère les sauts de ligne
+  const rawWhy = (p.justification || '').replace(/^\[Moteur expert\]\s*/, '');
+  const lines = rawWhy.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+  
+  let pourquoiHTML = '<div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-top: 12px;">';
+  lines.forEach((line) => {
+    pourquoiHTML += `
+      <div style="display: flex; gap: 10px; margin-bottom: 10px; align-items: flex-start;">
+        <svg style="flex-shrink: 0; color: #0ea5e9; margin-top: 2px;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+        <span style="color: #334155; font-size: 14px; line-height: 1.5;">${line}</span>
+      </div>
+    `;
+  });
+  // Enlever le dernier margin-bottom
+  pourquoiHTML = pourquoiHTML.replace(/margin-bottom: 10px; align-items: flex-start;">\s*<svg/, 'margin-bottom: 0; align-items: flex-start;">\n        <svg');
+  pourquoiHTML += '</div>';
+
   return {
     irrigation,
     pourquoiLabel: irrigation ? 'Pourquoi arroser ?' : 'Pourquoi ?',
     actionLabel: irrigation ? 'Recommandation' : 'Action requise',
-    pourquoi,
+    pourquoi: pourquoiHTML,
     action: p.action || '',
     footer: 'Prescription du ' + _dateHeurePrescription(p),
   };
@@ -199,10 +190,7 @@ function mesureEstFraiche(dateMesure){
 const UNITES = {humidite_sol:'%', temperature:'°C', humidite_air:'%', pluie:'mm'};
 const GRANDEUR_LABELS = {humidite_sol:'Humidité sol', temperature:'Température', humidite_air:'Humidité air', pluie:'Pluie'};
 
-/* Lecture NORMALISÉE d'une mesure — miroir du backend
-   (mesure_service.extraire_grandeurs). Accepte le nouveau format
-   multi-grandeurs ET l'ancien {"valeur": x} des historiques.
-   Retourne {humidite_sol?, temperature?, humidite_air?, pluie?}. */
+
 function valeursMesure(typeCapteur, donnees){
   if(!donnees || typeof donnees !== 'object') return {};
   const t = (typeCapteur||'').toLowerCase();

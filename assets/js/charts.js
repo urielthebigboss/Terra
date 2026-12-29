@@ -1,10 +1,14 @@
-/* =========================================================
-   TERRA — Petits utilitaires autour de Chart.js
-   Centralise les couleurs (thème clair/sombre) pour que tous
-   les graphiques du site restent cohérents.
-   ========================================================= */
 
 const _registeredCharts=[];
+
+/* Retire les graphiques détruits (chart.destroy() met canvas à null) :
+   sans cette purge, la liste grossit à chaque re-rendu (fuite mémoire)
+   et restyleCharts() finit par appeler update() sur un graphique mort. */
+function _purgeCharts(){
+  for(let i=_registeredCharts.length-1;i>=0;i--){
+    if(!_registeredCharts[i].canvas) _registeredCharts.splice(i,1);
+  }
+}
 
 function chartColors(){
   return {
@@ -13,10 +17,7 @@ function chartColors(){
   };
 }
 
-/* Dégradé vertical (couleur pleine en haut -> transparente en bas) pour
-   les remplissages d'aire — un flat rgba() a un rendu "plat" ; un
-   dégradé donne un aspect plus vivant et professionnel. Se recalcule à
-   chaque appel (nécessite le canvas déjà attaché au DOM). */
+
 function areaGradient(canvasId, hex, alphaTop){
   const canvas = document.getElementById(canvasId);
   const ctx = canvas.getContext('2d');
@@ -28,6 +29,7 @@ function areaGradient(canvasId, hex, alphaTop){
 }
 
 function makeLineChart(canvasId, labels, datasets){
+  _purgeCharts();
   const c=chartColors();
   const chart=new Chart(document.getElementById(canvasId), {
     type:'line',
@@ -61,6 +63,7 @@ function makeLineChart(canvasId, labels, datasets){
 }
 
 function makeBarChart(canvasId, labels, data, color, opts){
+  _purgeCharts();
   opts=opts||{};
   const c=chartColors();
   const chart=new Chart(document.getElementById(canvasId), {
@@ -80,6 +83,7 @@ function makeBarChart(canvasId, labels, data, color, opts){
 }
 
 function restyleCharts(){
+  _purgeCharts();
   const c=chartColors();
   _registeredCharts.forEach(chart=>{
     if(chart.options.scales){

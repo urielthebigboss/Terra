@@ -5,15 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Historique</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="icon" type="image/svg+xml" href="img/logo.png" />
+    <link rel="icon" type="image/svg+xml" href="../img/logo.png" />
     <link
       href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
     <link rel="stylesheet" href="../assets/css/style.css" />
-      <link rel="icon" type="image/png" href="../img/logo.png">
-</head>
+    <link rel="icon" type="image/png" href="../img/logo.png" />
+  </head>
   <body data-theme="light">
     <div id="app">
       <aside id="railMount"></aside>
@@ -30,7 +30,7 @@
                   <i data-ti="cuve"></i>
                 </div>
                 <div class="kpi-val">
-                  <span id="hWeek">--</span><small>L/m²</small>
+                  <span id="hWeek">--</span><small>L</small>
                 </div>
                 <div class="kpi-lab">Eau appliquée</div>
               </div>
@@ -44,6 +44,7 @@
                 <div class="kpi-val" id="hIrrig">--</div>
                 <div class="kpi-lab">Irrigations effectuées</div>
               </div>
+
               <div class="card span4 kpi">
                 <div
                   class="ic"
@@ -148,19 +149,22 @@
           alertes = [],
           parcelle = null;
         try {
-          [capteurs, mesures, prescriptions, alertes, parcelle] = await Promise.all([
-            api("/capteurs?id_parcelle=" + curParcelle, { silent: true }).catch(
-              () => [],
-            ),
-            api("/mesures?id_parcelle=" + curParcelle + "&limit=1000", {
-              silent: true,
-            }).catch(() => []),
-            api("/prescriptions?id_parcelle=" + curParcelle + "&limit=500", {
-              silent: true,
-            }).catch(() => []),
-            api("/alertes", { silent: true }).catch(() => []),
-            api("/parcelles/" + curParcelle, { silent: true }).catch(() => null),
-          ]);
+          [capteurs, mesures, prescriptions, alertes, parcelle] =
+            await Promise.all([
+              api("/capteurs?id_parcelle=" + curParcelle, {
+                silent: true,
+              }).catch(() => []),
+              api("/mesures?id_parcelle=" + curParcelle + "&limit=1000", {
+                silent: true,
+              }).catch(() => []),
+              api("/prescriptions?id_parcelle=" + curParcelle + "&limit=500", {
+                silent: true,
+              }).catch(() => []),
+              api("/alertes", { silent: true }).catch(() => []),
+              api("/parcelles/" + curParcelle, { silent: true }).catch(
+                () => null,
+              ),
+            ]);
         } catch (e) {}
         const typeDe = (id) => (capteurs.find((c) => c.id === id) || {}).type;
         const nomDe = (id) =>
@@ -229,11 +233,17 @@
 
         /* --- KPIs --- */
         const faites = prescriptions.filter((p) => p.etat === "faite");
-        
-        document.getElementById("hWeek").textContent = parcelle ? Math.round(parcelle.eau_utilisee || 0) : 0;
-        document.querySelector("#hWeek").nextElementSibling.textContent = "L/m²";
-        document.querySelector("#hWeek").parentElement.nextElementSibling.textContent = "Volume d'eau total utilisé";
-        
+
+        document.getElementById("hWeek").textContent = parcelle
+          ? Math.round(parcelle.eau_utilisee || 0)
+          : 0;
+        document.querySelector("#hWeek").nextElementSibling.textContent =
+          "L";
+        document.querySelector(
+          "#hWeek",
+        ).parentElement.nextElementSibling.textContent =
+          "Volume d'eau total utilisé";
+
         document.getElementById("hIrrig").textContent = faites.filter(
           (p) => p.volume_eau > 0,
         ).length;
@@ -268,7 +278,7 @@
           joursEau.map(fmtDate),
           joursEau.map((d) => +eauParJour[d].toFixed(1)),
           cssv("--blue"),
-          { unit: " L/m²" },
+          { unit: " L" },
         );
         /* Tendances quotidiennes des mesures */
         makeLineChart("chartTrend", jours.map(fmtDate), [
@@ -349,7 +359,7 @@
                 '</span></td><td style="color:var(--muted)">' +
                 e.detail +
                 "</td><td>" +
-                (e.eauL ? e.eauL + " L/m²" : "—") +
+                (e.eauL ? e.eauL + " L" : "—") +
                 "</td></tr>",
             )
             .join("");
@@ -393,7 +403,7 @@
           return;
         }
         const rows = [
-          ["Date", "Type", "Détail", "Eau (L/m²)"].map(csvEscape).join(";"),
+          ["Date", "Type", "Détail", "Eau (L)"].map(csvEscape).join(";"),
         ];
         filtered.forEach((e) =>
           rows.push(
@@ -410,4 +420,3 @@
     </script>
   </body>
 </html>
-

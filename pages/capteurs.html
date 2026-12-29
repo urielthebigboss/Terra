@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Capteurs IoT</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="icon" type="image/svg+xml" href="img/logo.png" />
+    <link rel="icon" type="image/svg+xml" href="../img/logo.png" />
     <link
       href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="../assets/css/style.css" />
-      <link rel="icon" type="image/png" href="../img/logo.png">
-</head>
+    <link rel="icon" type="image/png" href="../img/logo.png" />
+  </head>
   <body data-theme="light">
     <div id="app">
       <aside id="railMount"></aside>
@@ -37,8 +37,7 @@
                     Les capteurs
                   </div>
                   <div class="reco-why">
-                    Chaque capteur envoie ses mesures au backend. Signalez toute
-                    panne : l'administrateur est alerté en temps réel.
+                    Signalez toute panne à l'administrateur.
                   </div>
                 </div>
               </div>
@@ -80,7 +79,7 @@
 
       function vide() {
         document.getElementById("sensorGrid").innerHTML =
-          '<div class="card span12 empty">Aucune parcelle — créez en une depuis « Mes parcelles ».</div>';
+          '<div class="card span12 empty">Aucune parcelle.</div>';
       }
 
       async function charger() {
@@ -149,7 +148,8 @@
                     ? "warn"
                     : "";
             const batt = c.batterie != null ? c.batterie : null;
-            return (
+
+            const cardHTML =
               '<div class="sensor-card">' +
               '<div class="sensor-top">' +
               '<div class="sensor-ic"><svg viewBox="0 0 24 24" fill="none">' +
@@ -174,10 +174,7 @@
                 : !m
                   ? '<small style="font-size:15px;color:var(--muted)">Aucune mesure reçue</small>'
                   : !mesureEstFraiche(m.date)
-                    ? // Même règle de fraîcheur (24h) que le dashboard et le
-                      // moteur expert : une valeur périmée ne doit jamais se
-                      // présenter avec le même style qu'une lecture fiable.
-                      '<small style="font-size:15px;color:var(--amber-ink)">⚠ Donnée obsolète (&gt;24h)</small>'
+                    ? '<small style="font-size:15px;color:var(--amber-ink)">⚠ Donnée obsolète (&gt;24h)</small>'
                     : afficherMesure(c.type, m.donnees)) +
               "</div>" +
               '<div class="sensor-meta"><span style="display:inline-flex;align-items:center;gap:5px">' +
@@ -215,8 +212,10 @@
                   c.nom.replace(/'/g, "\\'") +
                   "')\">⚠ Signaler une panne</button>") +
               "</div>" +
-              "</div>"
-            );
+              "</div>";
+
+           
+            return cardHTML; // Répète la carte deux fois pour l'exemple
           })
           .join("");
       }

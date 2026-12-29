@@ -5,15 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tableau de bord</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="icon" type="image/svg+xml" href="img/logo.png" />
+    <link rel="icon" type="image/svg+xml" href="../img/logo.png" />
     <link
       href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
     <link rel="stylesheet" href="../assets/css/style.css" />
-      <link rel="icon" type="image/png" href="../img/logo.png">
-</head>
+    <link rel="icon" type="image/png" href="../img/logo.png" />
+  </head>
   <body data-theme="light">
     <div id="app">
       <aside id="railMount"></aside>
@@ -124,7 +124,18 @@
                     </svg>
                   </div>
                   <div>
-                    <div style="font-size:14px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:0.5px; margin-bottom: 4px;">Humidité du sol</div>
+                    <div
+                      style="
+                        font-size: 14px;
+                        color: var(--muted);
+                        font-weight: 600;
+                        text-transform: uppercase;
+                        letter-spacing: 0.5px;
+                        margin-bottom: 4px;
+                      "
+                    >
+                      Humidité du sol
+                    </div>
                     <div class="hero-pct">
                       <span id="moistVal">--</span><small>%</small>
                     </div>
@@ -134,24 +145,55 @@
                     </div>
                     <div class="tag ok" id="heroTag"></div>
                   </div>
-
                 </div>
               </div>
 
               <!-- LA RECOMMANDATION : quelle décision prendre maintenant ? -->
               <div class="card span7">
                 <h3><i data-ti="ia"></i>Recommandation</h3>
-                <div id="alerteExpertBox" class="alerte-box" style="display: none"></div>
+                <div
+                  id="alerteExpertBox"
+                  class="alerte-box"
+                  style="display: none"
+                ></div>
                 <div class="reco-msg" id="recoMsg">Chargement…</div>
                 <div class="reco-why" id="recoWhy"></div>
                 <div id="recoActions" style="margin-top: 12px"></div>
-                <div class="weather" id="weatherBox">
-                  <svg id="wIcon" viewBox="0 0 24 24" fill="none"></svg>
-                  <div>
-                    <b id="wTitle">Météo</b><br /><span id="wSub"
-                      >Chargement des prévisions…</span
-                    >
+                <div id="chronoContainer"></div>
+
+                <div
+                  style="
+                    display: flex;
+                    gap: 12px;
+                    margin-top: 16px;
+                    align-items: stretch;
+                    flex-wrap: wrap;
+                  "
+                >
+                  <div
+                    class="weather"
+                    id="weatherBox"
+                    style="
+                      flex: 1;
+                      min-width: 280px;
+                      margin-top: 0;
+                      display: flex;
+                      align-items: center;
+                    "
+                  >
+                    <svg id="wIcon" viewBox="0 0 24 24" fill="none"></svg>
+                    <div>
+                      <b id="wTitle">Météo</b><br /><span id="wSub"
+                        >Chargement des prévisions.</span
+                      >
+                    </div>
                   </div>
+
+                  <!-- RECOMMANDATION DPV (Température + Humidité) -->
+                  <div
+                    id="airRecoContainer"
+                    style="flex: 1; min-width: 280px"
+                  ></div>
                 </div>
               </div>
 
@@ -168,6 +210,7 @@
                 </div>
                 <div class="kpi-lab">Température de l'air</div>
               </div>
+
               <div class="card span3 kpi">
                 <div
                   class="ic"
@@ -204,7 +247,7 @@
                   <i data-ti="cuve"></i>
                 </div>
                 <div class="kpi-val">
-                  <span id="eauVal">0</span><small>L/m²</small>
+                  <span id="eauVal">0</span><small>L</small>
                 </div>
                 <div class="kpi-lab">Volume d'eau utilisé</div>
               </div>
@@ -339,7 +382,12 @@
       });
 
       /* ---------- Chargement des données réelles ---------- */
+      /* Jeton anti-course : si l'utilisateur change de parcelle pendant
+         qu'un chargement est en vol, la réponse en retard (ancienne
+         parcelle) est ignorée au lieu d'écraser les données affichées. */
+      let _seqParcelle = 0;
       async function selectParcelle(pid) {
+        const seq = ++_seqParcelle;
         if (pid === null) {
           videTableau();
           return;
@@ -347,6 +395,7 @@
         curParcelle =
           Layout.parcelles.find((p) => String(p.id) === String(pid)) ||
           (await api("/parcelles/" + pid));
+        if (seq !== _seqParcelle) return; // une sélection plus récente a pris le relais
         document.getElementById("feed").innerHTML = "";
         log(
           "drop",
@@ -354,12 +403,14 @@
           "maintenant",
         );
         await Promise.all([chargerDonnees(), chargerMeteo()]);
+        if (seq !== _seqParcelle) return;
         buildStageCard();
         renderAll();
       }
 
       async function chargerDonnees() {
-        [capteurs, mesures, prescriptions] = await Promise.all([
+        const seq = _seqParcelle;
+        const [c, m, p] = await Promise.all([
           api("/capteurs?id_parcelle=" + curParcelle.id, {
             silent: true,
           }).catch(() => []),
@@ -370,6 +421,10 @@
             silent: true,
           }).catch(() => []),
         ]);
+        if (seq !== _seqParcelle) return; // réponse périmée : on ne l'applique pas
+        capteurs = c;
+        mesures = m;
+        prescriptions = p;
       }
       async function chargerMeteo() {
         [previsions, meteoActuelle] = await Promise.all([
@@ -550,17 +605,38 @@
         buildForecast();
       }
 
-      /* La prescription la plus récente « à faire » = la décision du moment */
+      let chronoInterval = null;
+
       function renderReco() {
-        const aFaire = prescriptions.filter((p) => p.etat === "a_faire");
+        /* Miroir de la regle du moteur (ANALYSE 2) : une prescription
+           d'irrigation n'est valable que tant que le sol est SOUS le seuil
+           bas. Des que l'humidite repasse au-dessus (etat « En forme »), la
+           mission est caduque — le moteur la cloturera a son prochain
+           passage, mais le dashboard ne doit jamais afficher entre-temps une
+           recommandation que le moteur refuserait lui-meme d'emettre. */
+        const hum = humiditeSolActuelle();
+        const info = computeStade(curParcelle);
+        const aFaire = prescriptions.filter(
+          (p) =>
+            p.etat === "a_faire" &&
+            !(
+              (p.volume_eau || 0) > 0 &&
+              hum !== null &&
+              hum > info.stade.seuilBas
+            ),
+        );
         const msg = document.getElementById("recoMsg"),
           why = document.getElementById("recoWhy"),
           act = document.getElementById("recoActions");
         if (aFaire.length) {
           const p = aFaire[0];
           const f = formatPrescription(p);
-          msg.textContent = f.actionLabel + " : " + f.action;
-          why.textContent = f.pourquoiLabel + " " + f.pourquoi;
+          msg.innerHTML = f.actionLabel + " : " + f.action;
+          why.innerHTML =
+            '<div style="font-weight: 600; color: #0f172a; font-size: 15px;">' +
+            f.pourquoiLabel +
+            "</div>" +
+            f.pourquoi;
           act.innerHTML =
             '<a class="btn-sm primary" href="recommandations.html">' +
             ticon("check") +
@@ -568,10 +644,69 @@
             aFaire.length +
             " mission(s)</a>";
         } else {
-          msg.textContent = "✓ Aucune action nécessaire";
-          why.textContent =
-            "Aucune prescription en attente : le moteur expert a jugé les conditions satisfaisantes lors de sa dernière analyse (il repasse toutes les 5 min).";
+          msg.textContent = "Aucune action urgente";
+          why.innerHTML =
+            "Le niveau d'humidité est optimal. Aucune irrigation n'est requise pour le moment.";
           act.innerHTML = "";
+        }
+
+        clearInterval(chronoInterval);
+        const chronoContainer = document.getElementById("chronoContainer");
+
+        if (
+          hum !== null &&
+          hum > info.stade.seuilBas &&
+          curParcelle.date_seuil_critique
+        ) {
+          const targetMs = new Date(curParcelle.date_seuil_critique).getTime();
+
+          if (!document.getElementById("chronoText")) {
+            chronoContainer.innerHTML = `
+                  <div style="display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); margin-top: 20px;">
+                    <div style="display: flex; align-items: center; gap: 14px;">
+                      <div style="width: 42px; height: 42px; border-radius: 12px; background: #f0f9ff; color: #0ea5e9; display: flex; align-items: center; justify-content: center;">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                      </div>
+                      <div>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.8px;"></div>
+                        <div style="font-size: 13px; font-weight: 500; color: #94a3b8; margin-top: 3px;">Temps estimé avant seuil critique</div>
+                      </div>
+                    </div>
+                    <div style="display: flex; gap: 8px;" id="chronoText">
+                      <!-- Blocs JS -->
+                    </div>
+                  </div>
+                `;
+          }
+
+          const updateChrono = () => {
+            const now = Date.now();
+            let ms = targetMs - now;
+            if (ms < 0) ms = 0;
+
+            const d = Math.floor(ms / (1000 * 60 * 60 * 24));
+            const h = Math.floor((ms / (1000 * 60 * 60)) % 24);
+            const m = Math.floor((ms / (1000 * 60)) % 60);
+            const s = Math.floor((ms / 1000) % 60);
+
+            const block = (val, label) => `
+                  <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; background: #f8fafc; border: 1px solid #f1f5f9; padding: 6px 12px; border-radius: 8px; min-width: 48px;">
+                    <span style="font-family: 'Sora', sans-serif; font-weight: 700; font-size: 16px; color: #0f172a; line-height: 1.2;">${val}</span>
+                    <span style="font-size: 10px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">${label}</span>
+                  </div>
+                `;
+
+            const chronoText = document.getElementById("chronoText");
+            if (chronoText) {
+              chronoText.innerHTML =
+                block(d, "j") + block(h, "h") + block(m, "m") + block(s, "s");
+            }
+          };
+
+          updateChrono();
+          chronoInterval = setInterval(updateChrono, 1000);
+        } else {
+          chronoContainer.innerHTML = "";
         }
       }
 
@@ -621,70 +756,82 @@
         document.getElementById("chartEmpty").textContent = serie.length
           ? ""
           : "Aucune mesure d'humidité du sol reçue — vérifiez le capteur capacitif.";
-        
+
         if (chart) {
           chart.data.labels = labels;
           chart.data.datasets[0].data = data;
           chart.data.datasets[1].data = data.map(() => info.stade.seuilBas);
           chart.data.datasets[2].data = data.map(() => info.stade.seuilCible);
-          chart.options.scales.y.max = Math.max(40, (info.stade.humiditeMax || 33) + 7);
-          chart.update('none');
+          chart.options.scales.y.max = Math.max(
+            40,
+            (info.stade.humiditeMax || 33) + 7,
+          );
+          chart.update("none");
           return;
         }
-        
+
         const canvas = document.getElementById("chart");
-        const ctx = canvas.getContext('2d');
-        
+        const ctx = canvas.getContext("2d");
+
         // Dégradé premium pour l'aire sous la courbe (esthétique moderne type Linear/Vercel)
         const gradArea = ctx.createLinearGradient(0, 0, 0, 300);
         gradArea.addColorStop(0, "rgba(21, 154, 100, 0.2)");
         gradArea.addColorStop(1, "rgba(21, 154, 100, 0.0)");
 
         // Dégradé fluide pour la ligne principale
-        const gradLine = ctx.createLinearGradient(0, 0, canvas.clientWidth || 800, 0);
+        const gradLine = ctx.createLinearGradient(
+          0,
+          0,
+          canvas.clientWidth || 800,
+          0,
+        );
         gradLine.addColorStop(0, "#23b878");
         gradLine.addColorStop(1, "#159a64");
 
         // Infobulle HTML personnalisée (aspect carte flottante haut de gamme)
         const infobullePremium = (context) => {
-          const {chart, tooltip} = context;
-          let el = chart.canvas.parentNode.querySelector('div.infobulle-premium');
-          
+          const { chart, tooltip } = context;
+          let el = chart.canvas.parentNode.querySelector(
+            "div.infobulle-premium",
+          );
+
           if (!el) {
-            el = document.createElement('div');
-            el.classList.add('infobulle-premium');
-            el.style.background = 'rgba(255, 255, 255, 0.98)';
-            el.style.backdropFilter = 'blur(16px)';
-            el.style.borderRadius = '12px';
-            el.style.boxShadow = '0 12px 32px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0,0,0,0.03)';
-            el.style.border = '1px solid rgba(0, 0, 0, 0.06)';
-            el.style.pointerEvents = 'none';
-            el.style.position = 'absolute';
-            el.style.transform = 'translate(-50%, 12px)';
-            el.style.transition = 'opacity 0.2s ease, left 0.15s ease, top 0.15s ease, transform 0.2s ease';
-            el.style.padding = '14px 18px';
-            el.style.zIndex = '100';
-            
+            el = document.createElement("div");
+            el.classList.add("infobulle-premium");
+            el.style.background = "rgba(255, 255, 255, 0.98)";
+            el.style.backdropFilter = "blur(16px)";
+            el.style.borderRadius = "12px";
+            el.style.boxShadow =
+              "0 12px 32px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0,0,0,0.03)";
+            el.style.border = "1px solid rgba(0, 0, 0, 0.06)";
+            el.style.pointerEvents = "none";
+            el.style.position = "absolute";
+            el.style.transform = "translate(-50%, 12px)";
+            el.style.transition =
+              "opacity 0.2s ease, left 0.15s ease, top 0.15s ease, transform 0.2s ease";
+            el.style.padding = "14px 18px";
+            el.style.zIndex = "100";
+
             chart.canvas.parentNode.appendChild(el);
-            chart.canvas.parentNode.style.position = 'relative';
+            chart.canvas.parentNode.style.position = "relative";
           }
 
           if (tooltip.opacity === 0) {
             el.style.opacity = 0;
-            el.style.transform = 'translate(-50%, 12px)';
+            el.style.transform = "translate(-50%, 12px)";
             return;
           }
 
           if (tooltip.body) {
             const titres = tooltip.title || [];
-            const corps = tooltip.body.map(b => b.lines);
-            
+            const corps = tooltip.body.map((b) => b.lines);
+
             let html = `<div style="font-family: 'Plus Jakarta Sans', sans-serif;">`;
-            
-            titres.forEach(titre => {
+
+            titres.forEach((titre) => {
               html += `<div style="font-weight: 700; color: #94a3b8; margin-bottom: 12px; font-size: 11px; letter-spacing: 0.8px; text-transform: uppercase; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">${titre}</div>`;
             });
-            
+
             corps.forEach((ligne, i) => {
               const couleurs = tooltip.labelColors[i];
               // Hiérarchie : la valeur d'humidité ressort plus que les seuils
@@ -692,29 +839,30 @@
               const tTexte = estPrincipal ? "14px" : "13px";
               const pTexte = estPrincipal ? "700" : "600";
               const cTexte = estPrincipal ? "#0f172a" : "#475569";
-                
+
               const ptStyle = `width: 8px; height: 8px; border-radius: 50%; background: ${couleurs.backgroundColor}; box-shadow: 0 0 0 2px #fff, 0 0 0 4px ${couleurs.backgroundColor}40; margin-right: 12px; flex-shrink: 0;`;
-              
+
               html += `<div style="display: flex; align-items: center; margin-bottom: 8px; font-size: ${tTexte}; font-weight: ${pTexte}; color: ${cTexte};">
                 <span style="${ptStyle}"></span>
                 <span>${ligne}</span>
               </div>`;
             });
-            html += '</div>';
+            html += "</div>";
             el.innerHTML = html;
           }
 
-          const {offsetLeft, offsetTop} = chart.canvas;
+          const { offsetLeft, offsetTop } = chart.canvas;
           el.style.opacity = 1;
-          el.style.left = offsetLeft + tooltip.caretX + 'px';
-          el.style.top = offsetTop + tooltip.caretY - el.offsetHeight - 16 + 'px';
-          el.style.transform = 'translate(-50%, 0)';
+          el.style.left = offsetLeft + tooltip.caretX + "px";
+          el.style.top =
+            offsetTop + tooltip.caretY - el.offsetHeight - 16 + "px";
+          el.style.transform = "translate(-50%, 0)";
         };
 
         // Ligne de repère verticale (réticule croisé) au survol
         const reticulePlugin = {
-          id: 'reticulePremium',
-          afterDraw: chart => {
+          id: "reticulePremium",
+          afterDraw: (chart) => {
             if (chart.tooltip?._active?.length) {
               const x = chart.tooltip._active[0].element.x;
               const yAxis = chart.scales.y;
@@ -724,16 +872,16 @@
               ctx.moveTo(x, yAxis.top);
               ctx.lineTo(x, yAxis.bottom);
               ctx.lineWidth = 1;
-              ctx.strokeStyle = 'rgba(15, 23, 42, 0.08)';
+              ctx.strokeStyle = "rgba(15, 23, 42, 0.08)";
               ctx.setLineDash([4, 4]);
               ctx.stroke();
               ctx.restore();
             }
-          }
+          },
         };
 
         chart = new Chart(canvas, {
-          type: 'line',
+          type: "line",
           data: {
             labels,
             datasets: [
@@ -745,7 +893,8 @@
                 fill: true,
                 tension: 0.45,
                 borderWidth: 3,
-                pointRadius: (ctx) => ctx.dataIndex === data.length - 1 ? 5 : 0,
+                pointRadius: (ctx) =>
+                  ctx.dataIndex === data.length - 1 ? 5 : 0,
                 pointHoverRadius: 6,
                 pointBackgroundColor: "#ffffff",
                 pointBorderColor: "#159a64",
@@ -776,85 +925,97 @@
                 borderWidth: 1.5,
                 fill: false,
                 order: 2,
-              }
-            ]
+              },
+            ],
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
             animation: {
               duration: 1000,
-              easing: 'easeOutQuart',
+              easing: "easeOutQuart",
             },
             interaction: {
-              mode: 'index',
+              mode: "index",
               intersect: false,
             },
             layout: {
-              padding: { top: 10, bottom: 10, left: -5, right: 15 }
+              padding: { top: 10, bottom: 10, left: -5, right: 15 },
             },
             plugins: {
               legend: {
-                position: 'top',
-                align: 'end',
+                position: "top",
+                align: "end",
                 labels: {
                   usePointStyle: true,
                   boxWidth: 6,
                   boxHeight: 6,
                   padding: 24,
-                  color: '#64748b',
-                  font: { family: 'Plus Jakarta Sans', size: 12, weight: '600' }
-                }
+                  color: "#64748b",
+                  font: {
+                    family: "Plus Jakarta Sans",
+                    size: 12,
+                    weight: "600",
+                  },
+                },
               },
               tooltip: {
                 enabled: false,
                 external: infobullePremium,
                 callbacks: {
                   label: (ctx) => {
-                     return `${ctx.dataset.label} : ${ctx.formattedValue}%`;
-                  }
-                }
-              }
+                    return `${ctx.dataset.label} : ${ctx.formattedValue}%`;
+                  },
+                },
+              },
             },
             scales: {
               y: {
                 min: 0,
                 max: Math.max(40, (info.stade.humiditeMax || 33) + 7),
                 grid: {
-                  color: 'rgba(0, 0, 0, 0.04)',
+                  color: "rgba(0, 0, 0, 0.04)",
                   drawBorder: false,
-                  tickLength: 0
+                  tickLength: 0,
                 },
                 border: { display: false },
                 ticks: {
-                  color: '#94a3b8',
-                  font: { family: 'Plus Jakarta Sans', size: 11, weight: '500' },
+                  color: "#94a3b8",
+                  font: {
+                    family: "Plus Jakarta Sans",
+                    size: 11,
+                    weight: "500",
+                  },
                   padding: 12,
                   stepSize: 10,
-                  callback: (v) => v + '%'
-                }
+                  callback: (v) => v + "%",
+                },
               },
               x: {
                 grid: {
                   display: false,
-                  drawBorder: false
+                  drawBorder: false,
                 },
                 border: { display: false },
                 ticks: {
-                  color: '#94a3b8',
-                  font: { family: 'Plus Jakarta Sans', size: 11, weight: '500' },
+                  color: "#94a3b8",
+                  font: {
+                    family: "Plus Jakarta Sans",
+                    size: 11,
+                    weight: "500",
+                  },
                   maxTicksLimit: 7,
                   padding: 10,
                   maxRotation: 0,
-                  minRotation: 0
-                }
-              }
-            }
+                  minRotation: 0,
+                },
+              },
+            },
           },
-          plugins: [reticulePlugin]
+          plugins: [reticulePlugin],
         });
-        
-        if (typeof _registeredCharts !== 'undefined') {
+
+        if (typeof _registeredCharts !== "undefined") {
           _registeredCharts.push(chart);
         }
       }
@@ -944,10 +1105,18 @@
         const g = document.getElementById("forecastGrid");
         if (!previsions.length) {
           g.innerHTML =
-            '<div class="span12 empty">Aucune prévision en base — cliquez « Actualiser » pour synchroniser OpenWeather.</div>';
+            '<div class="span12 empty">Aucune prévision en base cliquez « Actualiser » pour synchroniser OpenWeather.</div>';
           return;
         }
         const jours = grouperParJour(previsions);
+        /* Des previsions existent mais elles sont TOUTES passees (la synchro
+           OpenWeather ne tourne plus) : sans ce cas, grouperParJour renvoie
+           une liste vide et la carte se vide en silence, sans rien expliquer. */
+        if (!jours.length) {
+          g.innerHTML =
+            '<div class="span12 empty">Previsions perimees cliquez « Actualiser » pour resynchroniser OpenWeather.</div>';
+          return;
+        }
         const wxi = (j) => {
           const name = j.pluie > 0.4 ? "pluie" : j.nuageux ? "nuage" : "soleil";
           const col =
@@ -985,37 +1154,118 @@
               "</div>",
           )
           .join("");
-          
+
         if (g.innerHTML !== newHtml) {
-           g.innerHTML = newHtml;
+          g.innerHTML = newHtml;
         }
-        
+
         const rainSoon = jours.length && jours[0].pluie > 0.4;
         const wI = document.getElementById("wIcon"),
           wT = document.getElementById("wTitle"),
           wS = document.getElementById("wSub");
-        
+
         let ventInfo = "";
         let cloudInfo = "";
         if (meteoActuelle) {
-          ventInfo = meteoActuelle.vent_vitesse ? (" | Vent : " + meteoActuelle.vent_vitesse + " m/s") : "";
-          cloudInfo = meteoActuelle.nuages !== null ? (" | Nuages : " + meteoActuelle.nuages + "%") : "";
+          ventInfo = meteoActuelle.vent_vitesse
+            ? " | Vent : " + meteoActuelle.vent_vitesse + " m/s"
+            : "";
+          cloudInfo =
+            meteoActuelle.nuages !== null
+              ? " | Nuages : " + meteoActuelle.nuages + "%"
+              : "";
         }
-        
+
         if (rainSoon) {
           wI.innerHTML = ICONS.pluie;
           wI.style.color = "var(--blue)";
           wT.textContent =
             "Pluie attendue aujourd'hui (" + jours[0].pluie + " mm)";
-          wS.textContent =
-            "Risque de pluie" + ventInfo + cloudInfo;
+          wS.textContent = "Risque de pluie" + ventInfo + cloudInfo;
         } else {
           wI.innerHTML = ICONS.soleil;
           wI.style.color = "var(--amber)";
           wT.textContent = "Temps sec aujourd'hui";
-          wS.textContent =
-            "Pas de pluie" + ventInfo + cloudInfo;
+          wS.textContent = "Pas de pluie" + ventInfo + cloudInfo;
         }
+
+        renderAirReco();
+      }
+
+      /* ---------- Recommandation Air (DPV) ---------- */
+      function renderAirReco() {
+        const container = document.getElementById("airRecoContainer");
+        if (!meteoActuelle) {
+          container.innerHTML = "";
+          return;
+        }
+
+        const temp = meteoActuelle.temp;
+        const hum = meteoActuelle.humidity;
+        let etat = "ideal";
+        let titre = "Conditions optimales";
+        let msg = "Climat favorable. Maintenez l'irrigation standard.";
+        let icon =
+          '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>';
+        let bgColor = "#f0fdf4";
+        let color = "#16a34a";
+        let iconBg = "#dcfce7";
+
+        if (temp >= 28 && hum >= 80) {
+          etat = "humide";
+          titre = "Alerte : Saturation hygrométrique";
+          msg =
+            "DPV trop faible. Fort risque cryptogamique. Suspendez l'irrigation et ventilez.";
+          bgColor = "#fef2f2";
+          color = "#dc2626";
+          iconBg = "#fee2e2";
+          icon =
+            '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+        } else if (temp >= 30 && hum <= 45) {
+          etat = "sec";
+          titre = "Alerte : Déficit hygrométrique sévère";
+          msg =
+            "Stress évaporatif. Fermeture stomatique probable. Fractionnez l'irrigation pour rafraîchir le sol.";
+          bgColor = "#fff7ed";
+          color = "#ea580c";
+          iconBg = "#ffedd5";
+          icon =
+            '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg>';
+        } else if (temp < 12) {
+          etat = "froid";
+          titre = "Alerte : Seuil thermique minimal";
+          msg =
+            "Température sous l'optimum (12°C). Arrêt du métabolisme végétatif.";
+          bgColor = "#eff6ff";
+          color = "#2563eb";
+          iconBg = "#dbeafe";
+          icon =
+            '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"></path><path d="M4.93 19.07l14.14-14.14"></path><path d="M2 12h20"></path><path d="M4.93 4.93l14.14 14.14"></path></svg>';
+        } else if (temp >= 32) {
+          etat = "tres_chaud";
+          titre = "Alerte : Stress thermique critique";
+          msg =
+            "Risque d'avortement floral (coulure) par stérilité du pollen. Ombragez ou bassinez.";
+          bgColor = "#fef2f2";
+          color = "#dc2626";
+          iconBg = "#fee2e2";
+          icon =
+            '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+        }
+
+        container.innerHTML = `
+          <div style="background: ${bgColor}; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: center; height: 100%; box-sizing: border-box; gap: 10px; margin-top: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+            <div style="display: flex; align-items: flex-start; gap: 14px;">
+              <div style="width: 36px; height: 36px; border-radius: 10px; background: ${iconBg}; color: ${color}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                ${icon}
+              </div>
+              <div>
+                <div style="font-weight: 700; color: #0f172a; font-size: 13px; font-family: 'Sora', sans-serif;">${titre}</div>
+                <div style="font-size: 12.5px; color: #334155; margin-top: 4px; line-height: 1.5;">${msg}</div>
+              </div>
+            </div>
+          </div>
+        `;
       }
 
       /* ---------- Actualisation météo à la demande ---------- */
@@ -1130,8 +1380,16 @@
       window.addEventListener("terra:alerte_expert", (e) => {
         if (!curParcelle || e.detail.id_parcelle !== curParcelle.id) return;
         const box = document.getElementById("alerteExpertBox");
-        box.className = "alerte-box " + (e.detail.gravite === "haute" ? "haute" : "moyenne");
-        box.innerHTML = ticon("alerte") + "<div>" + esc(e.detail.message) + "</div>";
+
+        if (e.detail.gravite === "clear") {
+          box.style.display = "none";
+          return;
+        }
+
+        box.className =
+          "alerte-box " + (e.detail.gravite === "haute" ? "haute" : "moyenne");
+        box.innerHTML =
+          ticon("alerte") + "<div>" + esc(e.detail.message) + "</div>";
         box.style.display = "flex";
         log("warn", e.detail.message);
       });
@@ -1143,4 +1401,3 @@
     </script>
   </body>
 </html>
-

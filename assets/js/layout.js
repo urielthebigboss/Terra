@@ -1,16 +1,3 @@
-/* =========================================================
-   TERRA — Mise en page partagée + bibliothèque d'icônes Terra
-   ---------------------------------------------------------
-   ICÔNES PROPRIÉTAIRES : aucune bibliothèque externe. Chaque
-   icône est dessinée main sur une grille 24px, trait 2px,
-   extrémités rondes — un seul langage graphique inspiré du
-   vivant : graine, feuille, tomate, goutte, racine, soleil…
-
-   Usage dans le HTML statique :  <i data-ti="tomate"></i>
-   (hydraté en SVG par Layout.hydrateIcons, appelé par mount)
-   Usage en JS :                  ticon('feuille')
-   ========================================================= */
-
 const ICONS = {
   /* --- Navigation & structure --- */
   champ:
@@ -221,9 +208,7 @@ const Layout = {
     let html =
       '<button class="rail-close" onclick="Layout.closeMobile()" aria-label="Fermer le menu">✕</button>';
     html +=
-      '<div class="rail-brand">' +
-      TERRA_LOGO +
-      "<span>TERRA</span></div>";
+      '<div class="rail-brand">' + TERRA_LOGO + "<span>TERRA</span></div>";
 
     nav.forEach((item) => {
       // Si l'item est "Mes parcelles", on le remplace par le dropdown
@@ -238,7 +223,7 @@ const Layout = {
           '<div class="parc-menu-wrapper" id="parcMenuWrapper">' +
           '<ul class="parc-menu" id="parcMenu" role="listbox" aria-label="Parcelles"></ul>' +
           '<div class="parc-menu-footer"><a href="parcelles.html">Gérer mes parcelles</a></div>' +
-          '</div>' +
+          "</div>" +
           "</div>";
         return; // on saute le navlink normal
       }
@@ -249,19 +234,23 @@ const Layout = {
           '<div class="parc-select" id="profSelect">' +
           '<button type="button" class="parc-trigger navlink" id="profTrigger" aria-haspopup="true" aria-expanded="false">' +
           ticon(item.icon) +
-          "<span>" + item.label + "</span>" +
+          "<span>" +
+          item.label +
+          "</span>" +
           '<svg class="parc-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
           "</button>" +
           '<div class="parc-menu-wrapper" id="profMenuWrapper" style="min-width: 200px;">' +
           '<ul class="parc-menu" style="padding: 6px;">' +
-          '<li role="menuitem" class="parc-row" onclick="window.location.href=\'' + item.href + '\'">' +
+          '<li role="menuitem" class="parc-row" onclick="window.location.href=\'' +
+          item.href +
+          "'\">" +
           '<div class="parc-info"><span class="parc-name" style="font-weight: 600;">Mon compte</span></div>' +
-          '</li>' +
+          "</li>" +
           '<li role="menuitem" class="parc-row" onclick="logout(); return false;">' +
           '<div class="parc-info"><span class="parc-name" style="color: var(--red); font-weight: 600;">Déconnexion</span></div>' +
-          '</li>' +
-          '</ul>' +
-          '</div>' +
+          "</li>" +
+          "</ul>" +
+          "</div>" +
           "</div>";
         return;
       }
@@ -316,7 +305,7 @@ const Layout = {
     const html =
       '<button class="hamburger" onclick="Layout.openMobile()" aria-label="Ouvrir le menu" aria-expanded="false">' +
       ticon("menu") +
-      '</button>' +
+      "</button>" +
       "<div><h1>" +
       (opts.title || "") +
       '</h1><div class="greet">' +
@@ -344,7 +333,9 @@ const Layout = {
       profTrigger.addEventListener("click", (e) => {
         e.stopPropagation();
         const isOpen = profSelect.classList.contains("open");
-        document.querySelectorAll('.parc-select').forEach(el => el.classList.remove('open'));
+        document
+          .querySelectorAll(".parc-select")
+          .forEach((el) => el.classList.remove("open"));
         if (!isOpen) {
           profSelect.classList.add("open");
           profTrigger.setAttribute("aria-expanded", "true");
@@ -379,11 +370,13 @@ const Layout = {
 
     // Le référentiel des stades (profil_culture) doit être prêt AVANT
     // le premier rendu : les pages calculent le stade dès onParcelleChange.
-    if (typeof chargerProfilCulture === "function") {
-      try {
-        await chargerProfilCulture();
-      } catch (e) {}
-    }
+    // Il est indépendant de la liste des parcelles → les deux requêtes
+    // partent EN PARALLÈLE (au lieu de s'attendre l'une l'autre), et on
+    // attend le profil juste avant de notifier la page.
+    const profilPret =
+      typeof chargerProfilCulture === "function"
+        ? chargerProfilCulture().catch(() => {})
+        : Promise.resolve();
 
     // Cas dégradés : on affiche l'état dans le déclencheur et on le désactive.
     const desactiver = (texte) => {
@@ -395,10 +388,14 @@ const Layout = {
     let parcelles = [];
     try {
       parcelles = await api("/parcelles", { silent: true });
+      await profilPret;
     } catch (e) {
       desactiver("API indisponible");
       if (typeof toast === "function") {
-        toast("Serveur en cours de démarrage ou injoignable (mise en veille).", "err");
+        toast(
+          "Serveur en cours de démarrage ou injoignable (mise en veille).",
+          "err",
+        );
       }
       if (opts.onParcelleChange) opts.onParcelleChange(null);
       return;
@@ -422,11 +419,11 @@ const Layout = {
           '<div class="parc-info">' +
           '<span class="parc-name">' +
           p.nom +
-          '</span>' +
+          "</span>" +
           '<span class="parc-meta">' +
           p.culture +
-          '</span>' +
-          '</div>' +
+          "</span>" +
+          "</div>" +
           check +
           "</li>",
       )
@@ -500,8 +497,7 @@ const Layout = {
         lis[idx].scrollIntoView({ block: "nearest" });
       } else if (e.key === "Enter" && root.classList.contains("open")) {
         e.preventDefault();
-        const li =
-          lis[idx] || menu.querySelector('li[aria-selected="true"]');
+        const li = lis[idx] || menu.querySelector('li[aria-selected="true"]');
         if (li) {
           choisir(li.dataset.id, true);
           fermer();

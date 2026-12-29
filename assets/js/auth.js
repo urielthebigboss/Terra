@@ -1,21 +1,20 @@
-/* =========================================================
-   TERRA — Authentification + client API (backend réel)
-   ---------------------------------------------------------
-   Ce fichier remplace l'ancienne démo localStorage : toutes
-   les données viennent désormais du backend FastAPI
-   (http://localhost:8000) branché sur Supabase.
 
-   - login(email, motDePasse)  → POST /auth/login (Supabase Auth)
-   - api(chemin, options)      → fetch authentifié (Bearer JWT)
-   - requireRole(role)         → garde d'accès des pages
-   La session (token + profil + rôle) est conservée dans
-   localStorage pour survivre au rechargement de page.
-   ========================================================= */
-
-const IS_LOCAL = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-const TERRA_API = IS_LOCAL ? "http://localhost:8000/api/v1" : "https://terra-9fg4.onrender.com/api/v1";
-const TERRA_WS = IS_LOCAL ? "ws://localhost:8000/ws" : "wss://terra-9fg4.onrender.com/ws";
+const IS_LOCAL = true; // Forcé en local pour éviter Render
+const TERRA_API = "http://localhost:8000/api/v1";
+const TERRA_WS = "ws://localhost:8000/ws";
 const SESSION_KEY = "terra_session_v2";
+
+/* fetch avec délai maximal : si le backend ne répond plus, la requête est
+   abandonnée au lieu de laisser l'interface bloquée en chargement infini.
+   45 s : assez large pour un démarrage à froid de l'hébergeur (mise en veille). */
+const FETCH_TIMEOUT_MS = 45000;
+function _fetchAvecDelai(url, options) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
+  return fetch(url, Object.assign({}, options, { signal: ctl.signal })).finally(
+    () => clearTimeout(t),
+  );
+}
 
 /* ---------- Session ---------- */
 function getSession() {
@@ -43,7 +42,7 @@ function getCurrentUser() {
 async function login(email, motDePasse) {
   let r;
   try {
-    r = await fetch(TERRA_API + "/auth/login", {
+    r = await _fetchAvecDelai(TERRA_API + "/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: email, mot_de_passe: motDePasse }),
@@ -106,7 +105,7 @@ async function _rafraichirSession() {
     const s = getSession();
     if (!s || !s.refresh_token) return false;
     try {
-      const r = await fetch(TERRA_API + "/auth/refresh", {
+      const r = await _fetchAvecDelai(TERRA_API + "/auth/refresh", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refresh_token: s.refresh_token }),
@@ -131,22 +130,12 @@ async function _rafraichirSession() {
   }
 }
 
-/* ---------- Client API ----------
-   api('/parcelles')                       → GET
-   api('/parcelles', {method:'POST', body:{...}})
-   Options : {method, body, silent} — silent = pas de toast d'erreur.
-
-   Robustesse intégrée :
-   - 401  → refresh automatique de la session puis NOUVELLE tentative
-            (déconnexion seulement si le refresh échoue) ;
-   - GET en erreur réseau ou 5xx → UN retry automatique après 400 ms
-            (les micro-coupures ne demandent plus de recharger la page). */
 async function api(path, opts) {
   opts = opts || {};
   const methode = opts.method || "GET";
   const _requete = () => {
     const s = getSession();
-    return fetch(TERRA_API + path, {
+    return _fetchAvecDelai(TERRA_API + path, {
       method: methode,
       headers: Object.assign(
         { "Content-Type": "application/json" },
@@ -180,11 +169,11 @@ async function api(path, opts) {
     throw new Error("Session expirée");
   }
 
-  // 5xx transitoire (ex. micro-coupure Supabase ou réveil Render) : retry des GET avec backoff
+  // 5xx transitoire (ex. micro-coupure Supabase) : retry des GET très rapide en local
   if (r.status >= 500 && methode === "GET" && (!opts._retries || opts._retries < 3)) {
     const tentatives = (opts._retries || 0) + 1;
-    // Attente exponentielle : 1.5s, 3s, puis 4.5s (idéal si Render se réveille)
-    await new Promise((res) => setTimeout(res, tentatives * 1500));
+    // Attente très courte (200ms) pour ne pas bloquer l'interface
+    await new Promise((res) => setTimeout(res, 200));
     return api(path, Object.assign({}, opts, { _retries: tentatives }));
   }
 
