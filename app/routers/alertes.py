@@ -1,10 +1,4 @@
-"""
-=========================================================
-TERRA — Routes Alertes (/api/v1/alertes)
-L'agriculteur suit ses signalements ; l'administrateur fait
-avancer le workflow : en_attente → en_intervention → repare → cloture.
-=========================================================
-"""
+import asyncio
 
 from fastapi import APIRouter, Depends, Query
 
@@ -24,20 +18,17 @@ def lister(
     etat: str | None = Query(None, description="Filtrer par état (en_attente, en_intervention…)"),
     user: MeResponse = Depends(utilisateur_courant),
 ) -> list[AlerteOut]:
-    """Admin → toutes ; agriculteur → celles qu'il a émises."""
     return alerte_service.lister(user, etat=etat)
 
 
 @router.patch("/{id_alerte}", response_model=AlerteOut, summary="Faire avancer une alerte (admin)")
 async def changer_etat(
-    id_alerte: int, corps: AlerteUpdate, admin: MeResponse = Depends(admin_requis)
-) -> AlerteOut:
-    """Passer à « repare » remet automatiquement le capteur associé
-    en « actif ». Le changement est diffusé en WebSocket."""
-    alerte = alerte_service.changer_etat(admin, id_alerte, corps)
+    id_alerte: int, corps: AlerteUpdate, admin: MeResponse = Depends(admin_requis)) -> AlerteOut:
+    # Service synchrone (Supabase bloquant) → to_thread pour ne pas geler la boucle asyncio
+    alerte = await asyncio.to_thread(alerte_service.changer_etat, admin, id_alerte, corps)
     await manager.broadcast({"type": "alerte_update", "data": alerte.model_dump(mode="json")})
     # Réparé → le capteur est repassé en « actif » : on le diffuse aussi
     if corps.etat == "repare" and alerte.id_capteur:
-        capteur = CapteurOut(**get_capteur_ou_404(alerte.id_capteur))
+        capteur = CapteurOut(**await asyncio.to_thread(get_capteur_ou_404, alerte.id_capteur))
         await manager.broadcast({"type": "capteur_update", "data": capteur.model_dump(mode="json")})
     return alerte

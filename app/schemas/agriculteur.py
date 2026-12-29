@@ -1,13 +1,3 @@
-"""
-=========================================================
-TERRA — Schémas Agriculteurs (gestion par l'administrateur)
-
-C'est l'ADMIN qui crée les comptes agriculteurs : il fournit
-nom + email + mot de passe. Le backend crée alors :
-  1. le compte dans Supabase Auth (auth.users)
-  2. la ligne de profil dans la table `agriculteur`
-=========================================================
-"""
 
 from datetime import datetime
 
@@ -31,15 +21,11 @@ class AgriculteurCreate(BaseModel):
 
 
 class AgriculteurUpdate(BaseModel):
-    """Corps de PATCH /agriculteurs/{id} — tous les champs sont
-    optionnels : on ne modifie que ce qui est envoyé."""
-
     nom: str | None = None
     mot_de_passe: str | None = Field(None, min_length=6, description="Nouveau mot de passe (réinitialisation)")
 
 
 class AgriculteurOut(BaseModel):
-    """Un agriculteur tel qu'exposé à l'administrateur."""
 
     id: int
     id_uuid: str

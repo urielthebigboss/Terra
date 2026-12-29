@@ -1,8 +1,3 @@
-"""
-TERRA — Point d'entrée du backend FastAPI
-Assemble l'application : middleware CORS, routeurs REST,
-endpoint WebSocket.
-"""
 
 import asyncio
 import logging
@@ -36,14 +31,6 @@ logger = logging.getLogger("terra")
 
 # ---------- Synchronisation météo automatique ----------
 async def _sync_meteo_periodique() -> None:
-    """Tâche de fond : OpenWeather → Supabase → WebSocket, en boucle.
-
-    C'est elle qui rend la météo « temps réel » côté frontend : chaque
-    synchronisation diffuse un message `meteo_update`, et tous les
-    dashboards ouverts se rafraîchissent sans rechargement de page.
-    Une erreur (réseau, clé API…) n'arrête jamais la boucle : on
-    réessaie simplement au cycle suivant.
-    """
     settings = get_settings()
     while True:
         try:
@@ -56,14 +43,7 @@ async def _sync_meteo_periodique() -> None:
 
 # ---------- Moteur expert automatique (toutes les 5 min) ----------
 async def _moteur_expert_periodique() -> None:
-    """Tâche de fond : le moteur expert recalcule les prescriptions de
-    toutes les parcelles à intervalle régulier (MOTEUR_EXPERT_MINUTES).
 
-    On attend d'abord un court délai au démarrage pour laisser la
-    première synchronisation météo remplir la base — sinon le tout
-    premier calcul se ferait sans prévisions. Une erreur globale
-    n'arrête jamais la boucle (le service tourne sans surveillance).
-    """
     settings = get_settings()
     await asyncio.sleep(90)  # laisser le sync météo initial se faire
     while True:
@@ -148,11 +128,6 @@ def health() -> dict:
 # ---------- WebSocket temps réel ----------
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket) -> None:
-    """Canal temps réel unique du projet.
-
-    Le frontend s'y connecte :  new WebSocket("ws://localhost:8000/ws")
-    et reçoit des messages JSON typés :  { "type": "meteo_update", "data": {...} }
-    """
     await manager.connect(websocket)
     try:
         # On garde la connexion ouverte ; le client peut envoyer un

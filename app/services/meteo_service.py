@@ -1,18 +1,5 @@
-"""
-=========================================================
-TERRA — Service météo (logique « on stocke, puis on expose »)
-Orchestration :
-  1. SYNC   : OpenWeather → Supabase (+ diffusion WebSocket)
-  2. EXPOSE : Supabase → API (le frontend ne parle JAMAIS
-              directement à OpenWeather)
 
-Tables Supabase attendues (déjà conçues côté DB) :
-  - meteo_mesures     : conditions actuelles horodatées
-  - meteo_previsions  : prévisions 5 jours / pas de 3 h
-(le SQL de référence est fourni dans db/meteo_tables.sql —
- adaptez les noms ci-dessous si votre schéma diffère)
-=========================================================
-"""
+import asyncio
 
 from app.config.database import get_supabase
 from app.schemas.meteo import MeteoMesure, MeteoPrevision, MeteoSyncResponse
@@ -38,21 +25,24 @@ async def sync_meteo(lat: float, lon: float, parcelle_id: str | None = None) -> 
     mesure.parcelle_id = parcelle_id
     previsions = await openweather.fetch_previsions(lat, lon)
 
-    # --- Stockage de la mesure actuelle ---
-    # mode="json" convertit les datetime en chaînes ISO (format attendu par Supabase)
-    # exclude={"id"} : l'UUID est généré par la base, pas par nous
-    row = mesure.model_dump(mode="json", exclude={"id"})
-    inserted = supabase.table(TABLE_MESURES).insert(row).execute()
-    if inserted.data:
-        mesure.id = inserted.data[0].get("id")
+    # --- Stockage (client Supabase synchrone → déporté hors de la boucle
+    #     asyncio via to_thread, sinon chaque écriture gèle tout le serveur) ---
+    def _stocker() -> None:
+        # mode="json" convertit les datetime en chaînes ISO (format attendu par Supabase)
+        # exclude={"id"} : l'UUID est généré par la base, pas par nous
+        row = mesure.model_dump(mode="json", exclude={"id"})
+        inserted = supabase.table(TABLE_MESURES).insert(row).execute()
+        if inserted.data:
+            mesure.id = inserted.data[0].get("id")
 
-    # --- Stockage des prévisions ---
-    # On remplace les anciennes prévisions du même point : elles sont
-    # périmées dès qu'un nouveau lot arrive (pas d'intérêt historique).
-    supabase.table(TABLE_PREVISIONS).delete().eq("lat", lat).eq("lon", lon).execute()
-    rows = [p.model_dump(mode="json", exclude={"id"}) for p in previsions]
-    if rows:
-        supabase.table(TABLE_PREVISIONS).insert(rows).execute()
+        # On remplace les anciennes prévisions du même point : elles sont
+        # périmées dès qu'un nouveau lot arrive (pas d'intérêt historique).
+        supabase.table(TABLE_PREVISIONS).delete().eq("lat", lat).eq("lon", lon).execute()
+        rows = [p.model_dump(mode="json", exclude={"id"}) for p in previsions]
+        if rows:
+            supabase.table(TABLE_PREVISIONS).insert(rows).execute()
+
+    await asyncio.to_thread(_stocker)
 
     # --- Diffusion temps réel : les dashboards se mettent à jour seuls ---
     await manager.broadcast({"type": "meteo_update", "data": mesure.model_dump(mode="json")})

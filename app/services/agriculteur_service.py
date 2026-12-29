@@ -1,15 +1,3 @@
-"""
-=========================================================
-TERRA — Service Agriculteurs (réservé à l'administrateur)
-
-Créer un agriculteur = DEUX écritures qui doivent rester
-cohérentes :
-  1. le compte de connexion dans Supabase Auth (auth.users)
-  2. le profil métier dans la table `agriculteur`
-Si la 2e échoue, on SUPPRIME le compte Auth créé (rollback
-manuel) pour ne pas laisser de compte orphelin.
-=========================================================
-"""
 
 from fastapi import HTTPException
 

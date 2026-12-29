@@ -1,33 +1,7 @@
-"""
-=========================================================
-TERRA — Alertes immédiates du moteur expert
-=========================================================
-Complète le cycle de recommandation (toutes les 5 min, voir
-moteur_expert.py) par des ALERTES INSTANTANÉES : déclenchées dès
-qu'une condition critique est détectée, sans attendre le prochain
-cycle. Elles sont UNIQUEMENT diffusées en WebSocket (type
-"alerte_expert") — ce ne sont PAS des tickets de réparation
-matérielle (voir la table `alerte`, réservée aux pannes de capteur
-signalées par l'agriculteur, avec son propre cycle de vie
-en_attente → en_intervention → repare).
-
-Deux points de déclenchement :
-  1. juste après l'ingestion d'une mesure (routers/iot.py et
-     routers/mesures.py) → conditions lisibles sur UNE mesure seule
-     (humidité critique/saturée, chaleur, froid, donnée invalide) ;
-  2. dans le cycle du moteur expert, toutes les 5 min
-     (services/moteur_expert.py) → conditions qui nécessitent un
-     historique (capteur muet, pluie forte prévue, irrigation trop
-     retardée, consommation d'eau anormale).
-
-Toutes les valeurs utilisées sont réelles (mesures des capteurs,
-prévisions météo stockées, seuils du profil_culture) — aucune
-alerte n'est déclenchée sur une donnée inventée.
-=========================================================
-"""
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import date, datetime, timezone
 
@@ -37,16 +11,7 @@ logger = logging.getLogger("terra.alertes")
 
 
 def _irrigation_validee_aujourdhui(sb, id_parcelle: int) -> bool:
-    """Une mission d'irrigation (volume_eau > 0) a-t-elle été validée
-    AUJOURD'HUI sur cette parcelle ? Sert à suspendre l'alerte "sol
-    saturé" juste après un arrosage volontaire.
 
-    Granularité JOUR (pas de l'heure) : `prescription.date_faite` ne
-    stocke que la date, pas l'instant précis de validation. C'est une
-    approximation documentée — une colonne d'horodatage précis
-    (`ALTER TABLE prescription ADD COLUMN heure_faite timestamptz`)
-    permettrait une fenêtre de suspension plus courte (ex. 90 min) si
-    besoin d'une précision plus fine."""
     try:
         rows = (
             sb.table("prescription").select("id")
@@ -83,21 +48,14 @@ async def _emettre(id_parcelle: int, code: str, gravite: str, message: str) -> N
     })
 
 
-# =========================================================
 # 1) Alertes jugées sur UNE mesure fraîchement reçue
-# =========================================================
 async def verifier_mesure(sb, id_parcelle: int, grandeurs: dict, stade: dict | None) -> None:
-    """Appelée juste après l'insertion d'une mesure (ingestion IoT ou
-    saisie manuelle /mesures) — ne nécessite aucun historique.
 
-    IMPORTANT : l'humidité du sol est réévaluée avec la MÊME moyenne
-    lissée (3 dernières mesures) que le moteur expert utilise pour sa
-    recommandation — jamais la valeur brute instantanée seule. Sinon,
-    l'alerte et la recommandation peuvent se contredire pendant une
-    variation rapide (bruit du capteur, test manuel)."""
     if "humidite_sol" in grandeurs and stade:
         from app.services.moteur_expert import _mesures_capteurs
-        h = _mesures_capteurs(sb, id_parcelle).get("humidite_sol")
+        # Client Supabase synchrone → to_thread pour ne jamais bloquer la
+        # boucle asyncio (cette fonction est appelée depuis des routes async).
+        h = (await asyncio.to_thread(_mesures_capteurs, sb, id_parcelle)).get("humidite_sol")
         if h is None:
             h = grandeurs["humidite_sol"]  # repli si l'agrégation échoue
         seuil_min = stade.get("humidite_min")
@@ -108,7 +66,7 @@ async def verifier_mesure(sb, id_parcelle: int, grandeurs: dict, stade: dict | N
                 f"Humidité du sol critique ({h} %) — en dessous du seuil minimal "
                 f"({seuil_min} %), risque de stress hydrique sévère pour la plante.",
             )
-        elif seuil_max is not None and h >= seuil_max and not _irrigation_validee_aujourdhui(sb, id_parcelle):
+        elif seuil_max is not None and h >= seuil_max and not await asyncio.to_thread(_irrigation_validee_aujourdhui, sb, id_parcelle):
             # Une irrigation volontaire fait saturer le sol LOCALEMENT,
             # le temps que l'eau se redistribue — ce n'est pas une
             # anomalie si on vient justement d'arroser cette parcelle.
@@ -117,6 +75,8 @@ async def verifier_mesure(sb, id_parcelle: int, grandeurs: dict, stade: dict | N
                 f"Sol saturé en eau ({h} %) — au-dessus du seuil maximal "
                 f"({seuil_max} %), risque d'asphyxie racinaire.",
             )
+        else:
+            await _emettre(id_parcelle, "sol_ok", "clear", "")
 
     if "temperature" in grandeurs:
         t = grandeurs["temperature"]
@@ -144,9 +104,8 @@ async def verifier_donnee_invalide(id_parcelle: int, champ: str, valeur) -> None
     )
 
 
-# =========================================================
 # 2) Alertes qui nécessitent un historique — 1 fois par cycle (5 min)
-# =========================================================
+
 async def verifier_cycle(
     id_parcelle: int,
     humidite_sol_fraiche,
@@ -192,9 +151,8 @@ async def verifier_cycle(
             break  # une seule alerte de ce type par cycle suffit
 
 
-# =========================================================
 # 3) Consommation d'eau anormale — à la validation d'une mission
-# =========================================================
+
 async def verifier_consommation(
     id_parcelle: int, volume_valide: float, superficie_ha: float | None
 ) -> None:

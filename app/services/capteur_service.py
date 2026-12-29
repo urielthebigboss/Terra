@@ -1,14 +1,3 @@
-"""
-=========================================================
-TERRA — Service Capteurs
-
-Répartition des rôles (cahier des charges) :
-  - l'AGRICULTEUR consulte ses capteurs et SIGNALE ceux qui
-    ne fonctionnent pas (→ crée une Alerte pour l'admin) ;
-  - l'ADMINISTRATEUR gère l'ÉTAT des capteurs (actif, panne,
-    hors_ligne, maintenance) et le parc en général.
-=========================================================
-"""
 
 from datetime import datetime, timezone
 
@@ -88,10 +77,7 @@ def supprimer(user: MeResponse, id_capteur: int) -> None:
 
 
 def signaler(user: MeResponse, id_capteur: int, corps: SignalementRequest) -> AlerteOut:
-    """L'agriculteur signale un capteur défaillant :
-      1. le capteur passe en « panne » (visible immédiatement)
-      2. une Alerte « en_attente » est créée pour l'administrateur
-    """
+
     capteur = get_capteur_ou_404(id_capteur)
     verifier_acces_capteur(user, capteur)
     supabase = get_supabase()

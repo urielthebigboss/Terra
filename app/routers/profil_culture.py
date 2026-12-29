@@ -1,14 +1,3 @@
-"""
-=========================================================
-TERRA — Route Profil de culture (/api/v1/profil-culture)
-
-LECTURE SEULE : le contenu de la table est maintenu à la main
-par l'administrateur (stades agronomiques de la tomate, Kc FAO,
-seuils d'humidité volumétrique du sol). Le frontend s'en sert
-pour afficher le cycle réel ; le futur Moteur Expert s'en
-servira pour calculer les prescriptions.
-=========================================================
-"""
 
 from pydantic import BaseModel
 

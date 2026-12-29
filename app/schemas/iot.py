@@ -1,20 +1,4 @@
-"""
-=========================================================
-TERRA — Schémas d'ingestion IoT (/api/v1/iot)
 
-Contrat ENTRE la passerelle ESP32 (boîtier central) et le backend.
-La passerelle agrège les mesures d'UN nœud (DHT22 + capacitif) et
-les pousse en un seul POST toutes les 5 minutes.
-
-Le payload est en anglais (côté firmware), le backend le NORMALISE
-ensuite vers le modèle interne (JSONB sans unité, une ligne `mesure`
-par capteur). Voir services/iot_service.py.
-
-Toutes les grandeurs sont OPTIONNELLES : si un capteur est en panne
-(lecture NaN), le firmware l'omet — on n'enregistre jamais de fausse
-mesure, on stocke seulement ce qui est réellement mesuré.
-=========================================================
-"""
 
 from datetime import datetime
 
@@ -22,7 +6,6 @@ from pydantic import BaseModel, Field
 
 
 class IotIngestPayload(BaseModel):
-    """Corps de POST /api/v1/iot/ingest (paquet d'un nœud)."""
 
     device_id: str = Field(..., description="Identifiant de la passerelle, ex. « CENTRAL_UNIT_001 »")
     sensor_node_id: str = Field(..., description="Identifiant du nœud émetteur, ex. « SENSOR_NODE_001 »")

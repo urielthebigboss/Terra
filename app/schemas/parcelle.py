@@ -1,13 +1,3 @@
-"""
-=========================================================
-TERRA — Schémas Parcelles
-
-Une parcelle appartient à UN agriculteur (id_agriculteur).
-`jour_actuel` n'est jamais stocké : le backend le CALCULE à
-partir de date_plantation — c'est lui qui permet de suivre
-l'évolution de la plante (stades du profil de culture).
-=========================================================
-"""
 
 from datetime import date, datetime
 
@@ -15,8 +5,6 @@ from pydantic import BaseModel, Field
 
 
 class ParcelleCreate(BaseModel):
-    """Corps de POST /parcelles — RÉSERVÉ à l'administrateur : c'est
-    lui qui crée les parcelles et les attribue à un agriculteur."""
 
     nom: str = Field(..., min_length=1, description="Nom de la parcelle (ex. « Parcelle A »)")
     culture: str = Field("Tomate", description="Culture pratiquée")
@@ -29,10 +17,6 @@ class ParcelleCreate(BaseModel):
 
 
 class ParcelleUpdate(BaseModel):
-    """Corps de PATCH /parcelles/{id}.
-    Un AGRICULTEUR ne peut modifier QUE date_plantation (il saisit le
-    jour de plantation) ; l'ADMIN peut tout modifier, y compris
-    réattribuer la parcelle (id_agriculteur)."""
 
     nom: str | None = None
     culture: str | None = None
@@ -53,8 +37,6 @@ class ParcelleUpdate(BaseModel):
 
 
 class ParcelleOut(BaseModel):
-    """Une parcelle exposée au frontend, enrichie de jour_actuel
-    (nombre de jours écoulés depuis la plantation)."""
 
     id: int
     id_agriculteur: int
@@ -69,7 +51,7 @@ class ParcelleOut(BaseModel):
     cree_le: datetime | None = None
     jour_actuel: int = Field(0, description="Jours écoulés depuis la plantation (calculé)")
     eau_utilisee: float | None = Field(
-        None, description="Consommation d'eau totale (L/m²) — cumulée à chaque mission validée"
+        None, description="Consommation d'eau totale (litres) — cumulée à chaque mission validée"
     )
     evaporation_mm: float | None = Field(
         None, description="Dernière évapotranspiration ETc calculée par le moteur expert (mm/jour)"
@@ -81,3 +63,8 @@ class ParcelleOut(BaseModel):
     espacement_lignes: float | None = None
     type_irrigation: str | None = None
     debit_goutteur: float | None = None
+    
+    # Cycles d'irrigation et Chronomètre
+    irrigation_cycle_actuel: int | None = Field(0, description="Cycle actuel de l'irrigation fractionnée")
+    irrigation_cycles_total: int | None = Field(0, description="Nombre total de cycles prévus")
+    date_seuil_critique: datetime | None = Field(None, description="Date estimée de la prochaine assec critique")

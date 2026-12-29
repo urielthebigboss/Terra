@@ -1,22 +1,4 @@
-"""
-=========================================================
-TERRA — Test de bout en bout du backend métier
 
-À lancer APRÈS avoir :
-  1. exécuté db/terra_tables.sql dans Supabase (SQL Editor)
-  2. démarré l'API :  uvicorn app.main:app --reload
-
-Usage (depuis Backend/, venv activé) :
-  python scripts/test_flux_complet.py --email admin@... --mot-de-passe ...
-
-Le script rejoue TOUT le scénario métier :
-  admin crée un agriculteur → l'agriculteur se connecte, crée une
-  parcelle (avec date de plantation) + capteurs → simulation de
-  mesures et de prescriptions → il marque une prescription faite,
-  signale un capteur en panne → l'admin traite l'alerte (le capteur
-  redevient actif) → nettoyage complet.
-=========================================================
-"""
 
 import argparse
 import sys

@@ -1,17 +1,3 @@
-"""
-=========================================================
-TERRA — Route du MOTEUR EXPERT (/api/v1/moteur-expert)
-
-Le moteur tourne automatiquement toutes les 10 h (planificateur
-de main.py). Cette route permet de le DÉCLENCHER À LA DEMANDE
-(bouton « Lancer l'analyse » côté admin / démo de soutenance)
-et d'INSPECTER le calcul d'évapotranspiration d'une parcelle
-sans rien écrire en base (transparence de l'algorithme).
-
-Réservé à l'administrateur : c'est un traitement global qui
-recalcule les prescriptions de toutes les parcelles.
-=========================================================
-"""
 
 from datetime import datetime, timezone
 
@@ -37,9 +23,7 @@ class ExecutionResponse(BaseModel):
 
 
 class DiagnosticResponse(BaseModel):
-    """Détail du calcul pour UNE parcelle, sans écriture en base :
-    permet de montrer/vérifier le raisonnement du moteur."""
-
+  
     parcelle: str
     jour_culture: int
     stade: str | None
@@ -60,8 +44,6 @@ async def executer(
     id_parcelle: int | None = Query(None, description="Limiter à une parcelle (défaut : toutes)"),
     admin: MeResponse = Depends(admin_requis),
 ) -> ExecutionResponse:
-    """Exécute le moteur maintenant. Les prescriptions générées sont
-    diffusées en WebSocket (les dashboards ouverts se mettent à jour)."""
     ids = [id_parcelle] if id_parcelle is not None else None
     bilan = await moteur_expert.executer(ids_parcelles=ids)
     return ExecutionResponse(**bilan)
@@ -70,8 +52,6 @@ async def executer(
 @router.get("/diagnostic/{id_parcelle}", response_model=DiagnosticResponse,
             summary="Voir le calcul d'une parcelle (sans écrire)")
 def diagnostic(id_parcelle: int, admin: MeResponse = Depends(admin_requis)) -> DiagnosticResponse:
-    """Renvoie les grandeurs intermédiaires (ET0, ETc, humidité, seuils)
-    pour cette parcelle — utile pour expliquer/déboguer le moteur."""
     sb = get_supabase()
     settings = get_settings()
     parcelle = get_parcelle_ou_404(id_parcelle)

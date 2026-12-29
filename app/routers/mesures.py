@@ -1,19 +1,4 @@
-"""
-=========================================================
-TERRA — Routes Mesures (/api/v1/mesures)
-
-POST /  → point d'entrée des capteurs RÉELS (ESP32 → HTTP),
-          toutes les 5 heures. Formats du champ `donnees` :
-            capacitif sol : {"humidite": 27.6}
-            DHT22         : {"temperature": 27.6, "humidite": 30}
-          (valeurs numériques uniquement — les unités sont
-          l'affaire de l'interface, pas de la base)
-GET  /  → lecture (graphiques, dashboard)
-
-Chaque mesure reçue est diffusée en WebSocket (mesure_update) :
-les dashboards ouverts se mettent à jour instantanément.
-=========================================================
-"""
+import asyncio
 
 from fastapi import APIRouter, Depends, Query
 
@@ -40,15 +25,12 @@ def lister(
 
 @router.post("", response_model=MesureOut, status_code=201, summary="Enregistrer une mesure (capteur)")
 async def ajouter(corps: MesureCreate, user: MeResponse = Depends(utilisateur_courant)) -> MesureOut:
-    """Contrat des capteurs IoT : {id_capteur, donnees}. Le payload est
-    validé selon le type du capteur, puis la mesure est diffusée en
-    WebSocket (dashboard temps réel, sans rechargement) et déclenche
-    les alertes immédiates (humidité critique, chaleur, froid…)."""
-    mesure, capteur = mesure_service.ajouter(user, corps)
+    # Services synchrones (Supabase bloquant) → to_thread : la boucle asyncio reste libre
+    mesure, capteur = await asyncio.to_thread(mesure_service.ajouter, user, corps)
     await manager.broadcast({"type": "mesure_update", "data": mesure.model_dump(mode="json")})
 
     sb = get_supabase()
-    stade = moteur_expert.stade_actuel(sb, capteur["id_parcelle"])
+    stade = await asyncio.to_thread(moteur_expert.stade_actuel, sb, capteur["id_parcelle"])
     grandeurs = extraire_grandeurs(capteur["type"], mesure.donnees)
     await alerte_expert.verifier_mesure(sb, capteur["id_parcelle"], grandeurs, stade)
 

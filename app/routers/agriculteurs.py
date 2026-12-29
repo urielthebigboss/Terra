@@ -1,12 +1,5 @@
-"""
-=========================================================
-TERRA — Routes Agriculteurs (/api/v1/agriculteurs)
-Réservées à l'ADMINISTRATEUR : c'est lui qui crée les comptes
-(nom + email + mot de passe) et les communique aux agriculteurs.
-=========================================================
-"""
-
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends # permet de mettre en place l'injection de dépendances. Il demande à FastAPI 
+# d'exécuter automatiquement une fonction nécessaire avant l'exécution d'une route, par exemple pour vérifier l'authentification
 
 from app.routers.auth import admin_requis
 from app.schemas.agriculteur import AgriculteurCreate, AgriculteurOut, AgriculteurUpdate
@@ -23,8 +16,6 @@ def lister(admin: MeResponse = Depends(admin_requis)) -> list[AgriculteurOut]:
 
 @router.post("", response_model=AgriculteurOut, status_code=201, summary="Créer un agriculteur")
 def creer(corps: AgriculteurCreate, admin: MeResponse = Depends(admin_requis)) -> AgriculteurOut:
-    """Crée le compte Supabase Auth + le profil `agriculteur`.
-    L'admin communique ensuite email + mot de passe à l'intéressé."""
     return agriculteur_service.creer(corps)
 
 
@@ -42,6 +33,4 @@ def modifier(
 
 @router.delete("/{id_agriculteur}", status_code=204, summary="Supprimer un agriculteur")
 def supprimer(id_agriculteur: int, admin: MeResponse = Depends(admin_requis)) -> None:
-    """Supprime profil + compte Auth. Ses parcelles, capteurs, mesures
-    et prescriptions partent en cascade (contrainte DB)."""
     agriculteur_service.supprimer(id_agriculteur)

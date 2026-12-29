@@ -14,11 +14,10 @@ from app.services.mesure_service import extraire_grandeurs
 
 logger = logging.getLogger("terra.iot")
 
-# ---------------------------------------------------------
 # Bornes de plausibilité physique. Une valeur hors de ces
 # bornes trahit un capteur défaillant (court-circuit, fil
 # débranché, saturation ADC) : on refuse de la stocker.
-# ---------------------------------------------------------
+
 BORNES = {
     "temperature": (-20.0, 60.0),   # °C — air sous abri agricole
     "humidite_air": (0.0, 100.0),   # % HR
@@ -38,11 +37,7 @@ _ROUTAGE = {
 # 1) Authentification de la passerelle (clé device)
 # =========================================================
 def verifier_cle_device(cle: str | None) -> None:
-    """401 si la clé fournie dans X-Device-Key n'est pas autorisée.
 
-    Fail-safe : si AUCUNE clé n'est configurée côté serveur
-    (IOT_DEVICE_KEYS vide), l'ingestion est refusée en bloc — on ne
-    veut pas d'un endpoint ouvert par défaut."""
     autorisees = get_settings().iot_device_keys_set
     if not autorisees:
         raise HTTPException(
@@ -60,12 +55,7 @@ def verifier_cle_device(cle: str | None) -> None:
 # 2) Résolution du nœud → parcelle + capteurs
 # =========================================================
 def _resoudre_noeud(node_id: str) -> tuple[int, dict[str, dict]]:
-    """Retrouve les capteurs rattachés à un nœud physique.
 
-    Retourne (id_parcelle, {type_capteur: ligne_capteur}). 404 si le
-    nœud est inconnu (aucun capteur ne porte ce node_id). 409 si ses
-    capteurs sont, par erreur de provisioning, sur des parcelles
-    différentes."""
     rows = (
         get_supabase().table("capteur").select("*").eq("node_id", node_id).execute().data
     )

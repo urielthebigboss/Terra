@@ -1,17 +1,3 @@
-"""
-=========================================================
-TERRA — Contrôle d'accès aux ressources métier
-
-Règle unique du projet :
-  - l'ADMINISTRATEUR voit et gère tout ;
-  - l'AGRICULTEUR ne voit que SES parcelles (et donc ses
-    capteurs, mesures, prescriptions, alertes).
-
-Ces helpers sont appelés par tous les services : ils chargent
-la ressource et vérifient que l'utilisateur connecté a le
-droit d'y toucher (sinon 404 / 403).
-=========================================================
-"""
 
 from fastapi import HTTPException
 

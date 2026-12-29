@@ -1,13 +1,3 @@
-"""
-=========================================================
-TERRA — Service Parcelles
-
-Une parcelle appartient à un agriculteur. `jour_actuel`
-(jours écoulés depuis la plantation) est calculé à la volée :
-c'est la donnée-clé du suivi du cycle de la plante, elle ne
-doit JAMAIS être stockée (elle changerait chaque jour).
-=========================================================
-"""
 
 from datetime import date
 

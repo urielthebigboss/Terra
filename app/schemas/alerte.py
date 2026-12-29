@@ -1,14 +1,3 @@
-"""
-=========================================================
-TERRA — Schémas Alertes
-
-Une alerte naît quand un agriculteur SIGNALE un capteur
-défaillant. L'administrateur la fait ensuite avancer :
-  en_attente → en_intervention → repare → cloture
-Quand l'admin passe l'alerte à « repare », le capteur associé
-redevient automatiquement « actif ».
-=========================================================
-"""
 
 from datetime import datetime
 
@@ -18,7 +7,6 @@ ETATS_ALERTE = ("en_attente", "en_intervention", "repare", "cloture")
 
 
 class AlerteOut(BaseModel):
-    """Une alerte exposée au frontend (admin ou agriculteur)."""
 
     id: int
     date: datetime | None = None
@@ -30,7 +18,6 @@ class AlerteOut(BaseModel):
 
 
 class AlerteUpdate(BaseModel):
-    """Corps de PATCH /alertes/{id} — réservé à l'administrateur."""
 
     etat: str = Field(..., description=" | ".join(ETATS_ALERTE))
 

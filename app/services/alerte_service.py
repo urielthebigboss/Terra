@@ -1,14 +1,3 @@
-"""
-=========================================================
-TERRA — Service Alertes
-
-L'alerte est le lien agriculteur → administrateur pour la
-maintenance du parc de capteurs. Workflow :
-  en_attente → en_intervention → repare → cloture
-Effet de bord volontaire : quand l'admin passe une alerte à
-« repare », le capteur associé redevient « actif ».
-=========================================================
-"""
 
 from fastapi import HTTPException
 

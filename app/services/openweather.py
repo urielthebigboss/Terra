@@ -1,16 +1,3 @@
-"""
-=========================================================
-TERRA — Client OpenWeather
-Rôle unique : appeler l'API OpenWeather et TRADUIRE sa réponse
-brute vers nos schémas internes (MeteoMesure / MeteoPrevision).
-Aucun accès base de données ici — c'est le service météo
-(meteo_service.py) qui orchestre « on stocke, puis on expose ».
-
-Endpoints OpenWeather utilisés (plan gratuit) :
-  - /weather   → conditions actuelles
-  - /forecast  → prévisions par pas de 3 h sur 5 jours
-=========================================================
-"""
 
 from datetime import datetime, timezone
 

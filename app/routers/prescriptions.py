@@ -1,11 +1,5 @@
-"""
-=========================================================
-TERRA — Routes Prescriptions (/api/v1/prescriptions)
-Produites par le moteur expert (toutes les 5 h) ou saisies à
-la main. Valider une mission cumule l'eau utilisée sur la
-parcelle et diffuse les changements en WebSocket.
-=========================================================
-"""
+
+import asyncio
 
 from fastapi import APIRouter, Depends, Query
 
@@ -31,9 +25,9 @@ def lister(
 
 @router.post("", response_model=PrescriptionOut, status_code=201, summary="Créer une prescription (manuelle)")
 async def creer(corps: PrescriptionCreate, user: MeResponse = Depends(utilisateur_courant)) -> PrescriptionOut:
-    """Conseil saisi à la main (le moteur expert écrit, lui, en direct).
-    Diffusée en WebSocket comme toute nouvelle prescription."""
-    prescription = prescription_service.creer(user, corps)
+
+    # Service synchrone (Supabase bloquant) → to_thread pour ne pas geler la boucle asyncio
+    prescription = await asyncio.to_thread(prescription_service.creer, user, corps)
     await manager.broadcast({"type": "prescription_update", "data": prescription.model_dump(mode="json")})
     return prescription
 
@@ -44,14 +38,11 @@ async def creer(corps: PrescriptionCreate, user: MeResponse = Depends(utilisateu
     summary="Valider une mission (irrigation effectuée)",
 )
 async def marquer_faite(id_prescription: int, user: MeResponse = Depends(utilisateur_courant)) -> PrescriptionOut:
-    """etat=faite + date_faite, et le volume d'eau est CUMULÉ dans
-    parcelle.eau_utilisee. La parcelle mise à jour est rediffusée en
-    WebSocket : le compteur d'eau du dashboard bouge en direct."""
-    prescription = prescription_service.marquer_faite(user, id_prescription)
+    prescription = await asyncio.to_thread(prescription_service.marquer_faite, user, id_prescription)
     await manager.broadcast({"type": "prescription_update", "data": prescription.model_dump(mode="json")})
     # Le compteur d'eau de la parcelle a changé → on pousse la parcelle
     try:
-        parcelle = get_parcelle_ou_404(prescription.id_parcelle)
+        parcelle = await asyncio.to_thread(get_parcelle_ou_404, prescription.id_parcelle)
         await manager.broadcast({"type": "parcelle_update", "data": parcelle})
         await alerte_expert.verifier_consommation(
             prescription.id_parcelle, prescription.volume_eau, parcelle.get("superficie")

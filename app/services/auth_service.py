@@ -1,25 +1,3 @@
-"""
-=========================================================
-TERRA — Service d'authentification
-Trois responsabilités :
-  1. LOGIN : vérifier email + mot de passe auprès de
-     Supabase Auth, puis déterminer le rôle en cherchant
-     l'UUID dans nos tables `administrateur` / `agriculteur`.
-  2. VÉRIFICATION : valider un token (Authorization: Bearer)
-     sur les routes protégées et retrouver le profil associé.
-     → mise en CACHE (TTL) : sans lui, CHAQUE requête API
-     coûtait 3 allers-retours réseau vers Supabase (get_user
-     + 2 lectures de profil) — c'était la première cause de
-     lenteur du site.
-  3. REFRESH : renouveler une session expirée à partir du
-     refresh_token — l'utilisateur reste connecté en permanence,
-     sans déconnexion intempestive.
-
-Rappel du schéma DB (déjà conçu côté Supabase) :
-  auth.users.id (uuid)  ←  administrateur.id_uuid
-                        ←  agriculteur.id_uuid
-=========================================================
-"""
 
 import time
 
@@ -35,20 +13,13 @@ from app.schemas.auth import LoginResponse, MeResponse, ProfilUtilisateur
 TABLE_ADMIN = "administrateur"
 TABLE_AGRICULTEUR = "agriculteur"
 
-# ---------------------------------------------------------
-# Cache de vérification des tokens : token → (expiration, profil).
-# TTL court (5 min) : un token révoqué/expiré côté Supabase reste
-# accepté au plus 5 min — compromis sûr pour un gain majeur
-# (0 appel réseau d'authentification pendant la durée du cache).
-# ---------------------------------------------------------
 _CACHE_TOKENS: dict[str, tuple[float, MeResponse]] = {}
 _CACHE_TTL_S = 300
 _CACHE_TAILLE_MAX = 500  # borne mémoire : purge complète au-delà
 
 
 def invalider_cache_token(access_token: str | None = None) -> None:
-    """Retire un token du cache (ou vide tout) — appelé quand un
-    profil change (ex. suppression d'un agriculteur par l'admin)."""
+
     if access_token:
         _CACHE_TOKENS.pop(access_token, None)
     else:
@@ -59,9 +30,7 @@ def invalider_cache_token(access_token: str | None = None) -> None:
 # Recherche du profil métier à partir de l'UUID Supabase
 # ---------------------------------------------------------
 def _trouver_profil(id_uuid: str) -> tuple[str, ProfilUtilisateur]:
-    """Cherche l'UUID d'abord chez les administrateurs, puis chez
-    les agriculteurs. Le rôle découle de la table où on le trouve.
-    Un compte Supabase sans profil TERRA est refusé (403)."""
+
     supabase = get_supabase()
 
     for role, table in ((("administrateur"), TABLE_ADMIN), (("agriculteur"), TABLE_AGRICULTEUR)):
@@ -80,13 +49,7 @@ def _trouver_profil(id_uuid: str) -> tuple[str, ProfilUtilisateur]:
 # 1) LOGIN : email + mot de passe → tokens + rôle + profil
 # ---------------------------------------------------------
 def login(email: str, mot_de_passe: str) -> LoginResponse:
-    """Vérifie les identifiants auprès de Supabase Auth.
-
-    On crée un client Supabase JETABLE pour cet appel : la méthode
-    sign_in_with_password mémorise la session dans le client, et le
-    client partagé de l'application ne doit jamais porter la session
-    d'un utilisateur (plusieurs personnes se connectent en parallèle).
-    """
+ 
     settings = get_settings()
     client_jetable = create_client(
         settings.supabase_url,
@@ -123,13 +86,7 @@ def login(email: str, mot_de_passe: str) -> LoginResponse:
 # 2) VÉRIFICATION : token Bearer → rôle + profil (avec cache)
 # ---------------------------------------------------------
 def verifier_token(access_token: str) -> MeResponse:
-    """Valide un access_token et retrouve le profil TERRA.
 
-    Chemin rapide : le token est dans le cache et non périmé →
-    ZÉRO appel réseau (c'est le cas de ~99 % des requêtes d'une
-    session de navigation normale).
-    Chemin lent : vérification complète auprès de Supabase, puis
-    mise en cache du résultat pour les prochaines requêtes."""
     # --- Chemin rapide : cache ---
     entree = _CACHE_TOKENS.get(access_token)
     if entree and entree[0] > time.monotonic():
@@ -170,12 +127,7 @@ def verifier_token(access_token: str) -> MeResponse:
 # 3) REFRESH : renouveler la session sans re-saisir le mot de passe
 # ---------------------------------------------------------
 def rafraichir(refresh_token: str) -> LoginResponse:
-    """Échange un refresh_token contre une nouvelle paire de tokens.
 
-    Le frontend appelle cette route quand l'access_token expire
-    (réponse 401) : l'utilisateur reste connecté en permanence tant
-    que son refresh_token est valide. Client JETABLE, comme pour le
-    login : la session ne doit jamais coller au client partagé."""
     settings = get_settings()
     client_jetable = create_client(
         settings.supabase_url,

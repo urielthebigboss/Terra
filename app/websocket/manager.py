@@ -1,16 +1,3 @@
-"""
-=========================================================
-TERRA — Gestionnaire de connexions WebSocket
-Le frontend se connecte sur /ws : dès qu'une donnée change
-côté serveur (ex. nouvelle météo synchronisée), on la diffuse
-à tous les clients connectés — pas besoin de rafraîchir la page.
-
-Format des messages diffusés (JSON) :
-    { "type": "meteo_update", "data": { ... } }
-Le champ "type" permettra d'ajouter d'autres flux plus tard
-(capteurs IoT, alertes, recommandations) sans casser le frontend.
-=========================================================
-"""
 
 from fastapi import WebSocket
 
@@ -35,9 +22,12 @@ class ConnectionManager:
 
     async def broadcast(self, message: dict) -> None:
         """Envoie un message JSON à TOUS les clients connectés.
-        Les connexions mortes sont nettoyées silencieusement."""
+        Les connexions mortes sont nettoyées silencieusement.
+        On itère sur une COPIE : plusieurs broadcasts concurrents (chaque
+        send_json est un point d'attente) peuvent retirer des connexions
+        pendant qu'un autre parcourt la liste."""
         dead: list[WebSocket] = []
-        for connection in self.active_connections:
+        for connection in list(self.active_connections):
             try:
                 await connection.send_json(message)
             except Exception:

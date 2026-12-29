@@ -1,10 +1,4 @@
-"""
-=========================================================
-TERRA — Routes Capteurs (/api/v1/capteurs)
-  - l'agriculteur consulte ses capteurs et SIGNALE les défaillants
-  - l'administrateur gère l'état du parc (PATCH etat, DELETE)
-=========================================================
-"""
+import asyncio
 
 from fastapi import APIRouter, Depends, Query
 
@@ -28,9 +22,8 @@ def lister(
 
 @router.post("", response_model=CapteurOut, status_code=201, summary="Déclarer un capteur")
 async def creer(corps: CapteurCreate, user: MeResponse = Depends(utilisateur_courant)) -> CapteurOut:
-    """Déclare un capteur installé sur une parcelle (admin ou
-    propriétaire de la parcelle). Diffusé en WebSocket."""
-    capteur = capteur_service.creer(user, corps)
+    # Service synchrone (Supabase bloquant) → to_thread pour ne pas geler la boucle asyncio
+    capteur = await asyncio.to_thread(capteur_service.creer, user, corps)
     await manager.broadcast({"type": "capteur_update", "data": capteur.model_dump(mode="json")})
     return capteur
 
@@ -44,17 +37,14 @@ def obtenir(id_capteur: int, user: MeResponse = Depends(utilisateur_courant)) ->
 async def modifier(
     id_capteur: int, corps: CapteurUpdate, user: MeResponse = Depends(utilisateur_courant)
 ) -> CapteurOut:
-    """Le changement d'ÉTAT (actif, panne, hors_ligne, maintenance)
-    est réservé à l'administrateur. Diffusé en WebSocket : le tableau
-    de bord de l'agriculteur voit l'état changer sans recharger."""
-    capteur = capteur_service.modifier(user, id_capteur, corps)
+    capteur = await asyncio.to_thread(capteur_service.modifier, user, id_capteur, corps)
     await manager.broadcast({"type": "capteur_update", "data": capteur.model_dump(mode="json")})
     return capteur
 
 
 @router.delete("/{id_capteur}", status_code=204, summary="Retirer un capteur (admin)")
 async def supprimer(id_capteur: int, user: MeResponse = Depends(utilisateur_courant)) -> None:
-    capteur_service.supprimer(user, id_capteur)
+    await asyncio.to_thread(capteur_service.supprimer, user, id_capteur)
     await manager.broadcast({"type": "capteur_delete", "data": {"id": id_capteur}})
 
 
@@ -67,12 +57,9 @@ async def supprimer(id_capteur: int, user: MeResponse = Depends(utilisateur_cour
 async def signaler(
     id_capteur: int, corps: SignalementRequest, user: MeResponse = Depends(utilisateur_courant)
 ) -> AlerteOut:
-    """Cas d'usage clé de l'agriculteur : le capteur passe en « panne »
-    et une ALERTE est créée pour l'administrateur (diffusée aussi en
-    WebSocket pour l'affichage temps réel)."""
-    alerte = capteur_service.signaler(user, id_capteur, corps)
+    alerte = await asyncio.to_thread(capteur_service.signaler, user, id_capteur, corps)
     await manager.broadcast({"type": "alerte_update", "data": alerte.model_dump(mode="json")})
     # Le capteur vient de passer en « panne » : les dashboards doivent le voir
-    capteur = capteur_service.obtenir(user, id_capteur)
+    capteur = await asyncio.to_thread(capteur_service.obtenir, user, id_capteur)
     await manager.broadcast({"type": "capteur_update", "data": capteur.model_dump(mode="json")})
     return alerte

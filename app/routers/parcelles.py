@@ -1,11 +1,4 @@
-"""
-=========================================================
-TERRA — Routes Parcelles (/api/v1/parcelles)
-L'agriculteur gère SES parcelles ; l'admin voit tout.
-Chaque parcelle est renvoyée avec `jour_actuel` (jours depuis
-la plantation) — la clé du suivi du cycle de la plante.
-=========================================================
-"""
+import asyncio
 
 from fastapi import APIRouter, Depends, Query
 
@@ -28,10 +21,8 @@ def lister(
 
 @router.post("", response_model=ParcelleOut, status_code=201, summary="Créer une parcelle (admin)")
 async def creer(corps: ParcelleCreate, user: MeResponse = Depends(utilisateur_courant)) -> ParcelleOut:
-    """RÉSERVÉ à l'administrateur : il crée la parcelle et l'ATTRIBUE
-    à un agriculteur (`id_agriculteur`). La date de plantation démarre
-    le suivi du cycle. Diffusée en WebSocket (type parcelle_update)."""
-    parcelle = parcelle_service.creer(user, corps)
+    # Service synchrone (Supabase bloquant) → to_thread pour ne pas geler la boucle asyncio
+    parcelle = await asyncio.to_thread(parcelle_service.creer, user, corps)
     await manager.broadcast({"type": "parcelle_update", "data": parcelle.model_dump(mode="json")})
     return parcelle
 
@@ -45,16 +36,12 @@ def obtenir(id_parcelle: int, user: MeResponse = Depends(utilisateur_courant)) -
 async def modifier(
     id_parcelle: int, corps: ParcelleUpdate, user: MeResponse = Depends(utilisateur_courant)
 ) -> ParcelleOut:
-    """L'agriculteur propriétaire ne modifie QUE la date de plantation ;
-    l'admin modifie tout (y compris la réattribution id_agriculteur)."""
-    parcelle = parcelle_service.modifier(user, id_parcelle, corps)
+    parcelle = await asyncio.to_thread(parcelle_service.modifier, user, id_parcelle, corps)
     await manager.broadcast({"type": "parcelle_update", "data": parcelle.model_dump(mode="json")})
     return parcelle
 
 
 @router.delete("/{id_parcelle}", status_code=204, summary="Supprimer une parcelle (admin)")
 async def supprimer(id_parcelle: int, user: MeResponse = Depends(utilisateur_courant)) -> None:
-    """Administrateur uniquement — supprime aussi capteurs, mesures
-    et prescriptions (cascade DB)."""
-    parcelle_service.supprimer(user, id_parcelle)
+    await asyncio.to_thread(parcelle_service.supprimer, user, id_parcelle)
     await manager.broadcast({"type": "parcelle_delete", "data": {"id": id_parcelle}})

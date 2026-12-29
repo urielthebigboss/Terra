@@ -1,13 +1,3 @@
-"""
-=========================================================
-TERRA — Schémas Capteurs
-
-Un capteur est installé sur UNE parcelle. Cycle de vie :
-  - l'agriculteur SIGNALE un capteur défaillant (→ crée une Alerte)
-  - l'administrateur GÈRE l'état du capteur (actif, panne, …)
-États possibles : actif | hors_ligne | panne | maintenance
-=========================================================
-"""
 
 from datetime import datetime
 
@@ -28,9 +18,6 @@ class CapteurCreate(BaseModel):
 
 
 class CapteurUpdate(BaseModel):
-    """Corps de PATCH /capteurs/{id}. Le champ `etat` est réservé
-    à l'administrateur (gestion du parc de capteurs)."""
-
     nom: str | None = None
     type: str | None = None
     unite: str | None = None
@@ -47,7 +34,6 @@ class CapteurUpdate(BaseModel):
 
 
 class CapteurOut(BaseModel):
-    """Un capteur exposé au frontend."""
 
     id: int
     id_parcelle: int
@@ -62,7 +48,4 @@ class CapteurOut(BaseModel):
 
 
 class SignalementRequest(BaseModel):
-    """Corps de POST /capteurs/{id}/signaler — l'agriculteur décrit
-    le problème constaté ; une Alerte est créée pour l'admin."""
-
     texte: str = Field(..., min_length=3, description="Description du problème constaté")
